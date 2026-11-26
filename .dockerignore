@@ -1,6 +1,7 @@
 .git
 .env
 .env.*
+node_modules
 !.env.docker.example
 storage/uploads/*
 !storage/uploads/.gitkeep

@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "vendor:qr": "node scripts/vendor-qrcode.js"
+  },
+  "devDependencies": {
+    "qrcode-generator": "2.0.4"
+  }
+}

@@ -33,3 +33,34 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 
 CREATE INDEX IF NOT EXISTS login_attempts_ip_time
     ON login_attempts (ip_hash, attempted_at);
+
+CREATE TABLE IF NOT EXISTS user_two_factor (
+    user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    secret_encrypted TEXT NOT NULL,
+    setup_expires_at TIMESTAMPTZ,
+    enabled_at TIMESTAMPTZ,
+    last_used_counter BIGINT
+);
+
+CREATE TABLE IF NOT EXISTS two_factor_recovery_codes (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash CHAR(64) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS two_factor_recovery_codes_user
+    ON two_factor_recovery_codes (user_id);
+
+CREATE TABLE IF NOT EXISTS two_factor_attempts (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ip_hash CHAR(64) NOT NULL,
+    attempted_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS two_factor_attempts_user_time
+    ON two_factor_attempts (user_id, attempted_at);
+
+CREATE INDEX IF NOT EXISTS two_factor_attempts_ip_time
+    ON two_factor_attempts (ip_hash, attempted_at);

@@ -1,6 +1,21 @@
 const app = document.querySelector('#app');
 const toast = document.querySelector('#toast');
-const state = { user: null, page: 'home', map: null, users: [] };
+const state = { user: null, page: 'home', map: null, users: [], twoFactorRecoveryCodes: null };
+
+app.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-toggle-password]');
+  if (!button || !app.contains(button)) return;
+  const input = document.getElementById(button.dataset.togglePassword);
+  if (!(input instanceof HTMLInputElement)) return;
+
+  const visible = input.type === 'password';
+  input.type = visible ? 'text' : 'password';
+  const label = visible ? 'Скрыть пароль' : 'Показать пароль';
+  button.setAttribute('aria-label', label);
+  button.setAttribute('aria-pressed', String(visible));
+  button.title = label;
+  button.innerHTML = passwordToggleIcon(visible);
+});
 
 function currentCsrfToken() {
   return document.querySelector('meta[name="csrf-token"]').content;
@@ -10,6 +25,18 @@ function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
+}
+
+function passwordToggleIcon(visible) {
+  return visible
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.7 10.7 0 0112 5c5.2 0 8.5 4.4 9.5 6-.4.7-1.4 2-2.8 3.3M6.2 6.2C4.2 7.5 3 9.4 2.5 11c1 1.6 4.3 6 9.5 6 1.1 0 2.1-.2 3-.6"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S5.8 6 12 6s9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></svg>';
+}
+
+function passwordField(id, name, autocomplete, required = true, minLength = null) {
+  const requiredAttribute = required ? ' required' : '';
+  const minLengthAttribute = minLength === null ? '' : ` minlength="${minLength}"`;
+  return `<span class="password-field"><input class="text-input" id="${id}" name="${name}" type="password" autocomplete="${autocomplete}"${requiredAttribute}${minLengthAttribute}><button class="password-toggle" type="button" data-toggle-password="${id}" aria-label="Показать пароль" aria-pressed="false" title="Показать пароль">${passwordToggleIcon(false)}</button></span>`;
 }
 
 function initials(user) {
@@ -55,6 +82,7 @@ function renderAuth(mode = 'login') {
   app.innerHTML = `
     <main class="auth-shell">
       <section class="auth-intro">
+        <div class="auth-blinds" aria-hidden="true"></div>
         <div class="brand-lockup"><span class="brand-mark">г</span><span>Где мы</span></div>
         <div class="auth-pitch">
           <span class="eyebrow">ЛЮДИ · МЕСТА · СВЯЗЬ</span>
@@ -71,10 +99,10 @@ function renderAuth(mode = 'login') {
           <label class="field-label" for="auth-username">Логин</label>
           <input class="text-input" id="auth-username" name="username" autocomplete="username" maxlength="80" required>
           <label class="field-label" for="auth-password">Пароль</label>
-          <input class="text-input" id="auth-password" name="password" type="password" autocomplete="${register ? 'new-password' : 'current-password'}" required>
+          ${passwordField('auth-password', 'password', register ? 'new-password' : 'current-password')}
           ${register ? `<span class="password-hint" id="password-hint"><span class="hint-check">✓</span> Не менее 7 символов</span>
             <label class="field-label" for="auth-confirm">Подтвердите пароль</label>
-            <input class="text-input" id="auth-confirm" name="password_confirmation" type="password" autocomplete="new-password" required>
+            ${passwordField('auth-confirm', 'password_confirmation', 'new-password')}
             <span class="password-hint" id="confirm-hint"></span>` : ''}
           <button class="button button-primary button-wide" id="auth-submit" type="submit">${register ? 'Создать аккаунт' : 'Войти'} <span aria-hidden="true">→</span></button>
           <p class="auth-switch">${register ? 'Уже есть аккаунт?' : 'Впервые здесь?'}
@@ -83,6 +111,19 @@ function renderAuth(mode = 'login') {
         </form>
       </section>
     </main>`;
+
+  const intro = app.querySelector('.auth-intro');
+  intro.addEventListener('pointermove', (event) => {
+    const bounds = intro.getBoundingClientRect();
+    const x = Math.max(0, Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100));
+    const y = Math.max(0, Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100));
+    intro.style.setProperty('--auth-spot-x', `${x}%`);
+    intro.style.setProperty('--auth-spot-y', `${y}%`);
+  });
+  intro.addEventListener('pointerleave', () => {
+    intro.style.setProperty('--auth-spot-x', '50%');
+    intro.style.setProperty('--auth-spot-y', '50%');
+  });
 
   app.querySelector('[data-auth-mode]')?.addEventListener('click', (event) => renderAuth(event.currentTarget.dataset.authMode));
   const form = app.querySelector('#auth-form');
@@ -120,7 +161,11 @@ function renderAuth(mode = 'login') {
         notify(result.message);
         return;
       }
-      state.user = result.user;
+      if (result.two_factor_required) {
+        renderTwoFactorChallenge();
+        return;
+      }
+      state.user = { ...result.user, two_factor_enabled: result.two_factor_enabled };
       state.page = 'home';
       render();
       if (result.message) notify(result.message);
@@ -132,6 +177,52 @@ function renderAuth(mode = 'login') {
       }
     }
   });
+}
+
+function renderTwoFactorChallenge() {
+  const panel = app.querySelector('.auth-panel');
+  panel.innerHTML = `
+    <form class="auth-form" id="two-factor-login-form">
+      <span class="eyebrow">ДОПОЛНИТЕЛЬНАЯ ЗАЩИТА</span>
+      <h2>Подтвердите вход</h2>
+      <p class="form-lead">Введите код из приложения Authenticator или один из резервных кодов.</p>
+      <label class="field-label" for="two-factor-login-code">Код подтверждения</label>
+      <input class="text-input" id="two-factor-login-code" name="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="19" required>
+      <button class="button button-primary button-wide" type="submit">Подтвердить вход <span aria-hidden="true">→</span></button>
+      <p class="auth-switch"><button type="button" class="link-button" data-two-factor-cancel>Вернуться ко входу</button></p>
+    </form>`;
+
+  const form = panel.querySelector('#two-factor-login-form');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await api('/api/auth/2fa/verify', {
+        method: 'POST',
+        body: JSON.stringify({ code: form.elements.code.value }),
+      });
+      state.user = { ...result.user, two_factor_enabled: true };
+      state.page = 'home';
+      render();
+    } catch (error) {
+      notify(error.message, 'error');
+    } finally {
+      if (document.body.contains(button)) button.disabled = false;
+    }
+  });
+  panel.querySelector('[data-two-factor-cancel]').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await api('/api/auth/2fa/cancel', { method: 'POST', body: '{}' });
+      renderAuth('login');
+    } catch (error) {
+      notify(error.message, 'error');
+      button.disabled = false;
+    }
+  });
+  form.elements.code.focus();
 }
 
 function navItem(page, icon, label) {
@@ -412,10 +503,25 @@ function renderProfile() {
       <aside class="profile-aside">
         <section class="panel account-panel"><div class="panel-heading"><div><h2>Учётная запись</h2><p>Данные для входа в сервис.</p></div></div><div class="account-row"><span>Логин</span><strong>${escapeHtml(user.username)}</strong></div><div class="account-row"><span>Статус</span><strong class="status-text"><i></i> ${user.role === 'admin' ? 'Администратор' : 'Участник'}</strong></div></section>
         <section class="panel password-panel"><div class="panel-heading"><div><h2>Смена пароля</h2><p>Используйте не менее 7 символов.</p></div><span class="panel-step">02</span></div>
-          <form id="password-form" class="stack-form"><label><span class="field-label">Старый пароль</span><input class="text-input" name="current_password" type="password" autocomplete="current-password" required></label><label><span class="field-label">Новый пароль</span><input class="text-input" name="new_password" type="password" minlength="7" autocomplete="new-password" required></label><button class="button button-outline" type="submit">Обновить пароль</button></form>
+          <form id="password-form" class="stack-form"><label><span class="field-label">Старый пароль</span>${passwordField('current-password', 'current_password', 'current-password')}</label><label><span class="field-label">Новый пароль</span>${passwordField('new-password', 'new_password', 'new-password', true, 7)}</label><button class="button button-outline" type="submit">Обновить пароль</button></form>
+        </section>
+        <section class="panel two-factor-panel">
+          <div class="panel-heading"><div><h2>Двухфакторная защита</h2><p>Вход с дополнительным кодом Authenticator.</p></div><span class="panel-step">03</span></div>
+          <div id="two-factor-controls"></div>
+          ${state.twoFactorRecoveryCodes ? `<div class="two-factor-recovery-codes" role="status">
+            <p><strong>Сохраните резервные коды.</strong> Каждый код можно использовать один раз. После закрытия они больше не отобразятся.</p>
+            <ol>${state.twoFactorRecoveryCodes.map((code) => `<li><code>${escapeHtml(code)}</code></li>`).join('')}</ol>
+            <button type="button" class="button button-outline button-compact" data-hide-recovery-codes>Скрыть коды</button>
+          </div>` : ''}
         </section>
       </aside>
     </div>`;
+
+  renderTwoFactorControls();
+  app.querySelector('[data-hide-recovery-codes]')?.addEventListener('click', () => {
+    state.twoFactorRecoveryCodes = null;
+    app.querySelector('.two-factor-recovery-codes').remove();
+  });
 
   const profileForm = app.querySelector('#profile-form');
   profileForm.addEventListener('submit', async (event) => {
@@ -424,7 +530,7 @@ function renderProfile() {
     button.disabled = true;
     try {
       const result = await api('/api/profile', { method: 'PUT', body: JSON.stringify(Object.fromEntries(new FormData(profileForm).entries())) });
-      state.user = result.user;
+      state.user = { ...result.user, two_factor_enabled: state.user.two_factor_enabled };
       render();
       notify(result.message);
     } catch (error) {
@@ -439,7 +545,7 @@ function renderProfile() {
     form.append('photo', event.target.files[0]);
     try {
       const result = await api('/api/profile/photo', { method: 'POST', body: form });
-      state.user = result.user;
+      state.user = { ...result.user, two_factor_enabled: state.user.two_factor_enabled };
       render();
       notify(result.message);
     } catch (error) {
@@ -457,6 +563,167 @@ function renderProfile() {
     } catch (error) {
       notify(error.message, 'error');
     }
+  });
+}
+
+function renderTwoFactorControls() {
+  const controls = app.querySelector('#two-factor-controls');
+  if (state.user.two_factor_enabled) {
+    controls.innerHTML = `
+      <p class="two-factor-status"><span class="two-factor-indicator"></span>Защита включена</p>
+      <p class="two-factor-copy">При входе потребуется код из приложения. Резервный код можно использовать вместо него.</p>
+      <div class="two-factor-actions">
+        <button type="button" class="button button-outline" data-two-factor-recovery>Новый набор резервных кодов</button>
+        <button type="button" class="button button-quiet" data-two-factor-disable>Отключить 2FA</button>
+      </div>
+      <div class="two-factor-form-slot"></div>`;
+    controls.querySelector('[data-two-factor-recovery]').addEventListener('click', () => {
+      renderTwoFactorReauthentication(controls, 'recovery-codes');
+    });
+    controls.querySelector('[data-two-factor-disable]').addEventListener('click', () => {
+      renderTwoFactorReauthentication(controls, 'disable');
+    });
+    return;
+  }
+
+  controls.innerHTML = `
+    <p class="two-factor-copy">Подключите Authenticator, чтобы защитить вход дополнительным кодом.</p>
+    <button type="button" class="button button-primary button-wide" data-two-factor-start>Подключить 2FA</button>
+    <div class="two-factor-form-slot"></div>`;
+  controls.querySelector('[data-two-factor-start]').addEventListener('click', () => {
+    renderTwoFactorSetupStart(controls);
+  });
+}
+
+function renderTwoFactorSetupStart(controls) {
+  const slot = controls.querySelector('.two-factor-form-slot');
+  slot.innerHTML = `
+    <form class="two-factor-form" id="two-factor-start-form">
+      <label><span class="field-label">Подтвердите пароль</span>${passwordField('two-factor-start-password', 'password', 'current-password')}</label>
+      <div class="two-factor-actions">
+        <button class="button button-outline" type="submit">Продолжить настройку</button>
+        <button class="button button-quiet" type="button" data-two-factor-cancel-setup>Отмена</button>
+      </div>
+    </form>`;
+  slot.querySelector('#two-factor-start-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await api('/api/profile/2fa/setup', {
+        method: 'POST',
+        body: JSON.stringify({ password: form.elements.password.value }),
+      });
+      renderTwoFactorSetupConfirmation(controls, result);
+    } catch (error) {
+      notify(error.message, 'error');
+      button.disabled = false;
+    }
+  });
+  slot.querySelector('[data-two-factor-cancel-setup]').addEventListener('click', () => {
+    cancelTwoFactorSetup(controls);
+  });
+}
+
+function renderTwoFactorSetupConfirmation(controls, setup) {
+  const slot = controls.querySelector('.two-factor-form-slot');
+  let qrMarkup = '<p class="two-factor-qr-error">QR-код недоступен. Добавьте ключ вручную в приложение.</p>';
+  try {
+    if (typeof qrcode !== 'function') throw new Error('QR generator is unavailable.');
+    const qr = qrcode(0, 'M');
+    qr.addData(setup.otpauth_uri, 'Byte');
+    qr.make();
+    qrMarkup = qr.createSvgTag(4, 4);
+  } catch (error) {
+    console.error('Could not generate the local authenticator QR code.', error);
+  }
+
+  slot.innerHTML = `
+    <div class="two-factor-setup">
+      <p>Отсканируйте код в Google Authenticator, Microsoft Authenticator, 2FAS или другом приложении с поддержкой TOTP.</p>
+      <div class="two-factor-qr">${qrMarkup}</div>
+      <p class="two-factor-secret">Если сканирование недоступно, введите ключ вручную: <code>${escapeHtml(setup.secret)}</code></p>
+      <form class="two-factor-form" id="two-factor-enable-form">
+        <label><span class="field-label">Код из приложения</span><input class="text-input" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <label><span class="field-label">Подтвердите пароль</span>${passwordField('two-factor-enable-password', 'password', 'current-password')}</label>
+        <div class="two-factor-actions">
+          <button class="button button-primary" type="submit">Включить 2FA</button>
+          <button class="button button-quiet" type="button" data-two-factor-cancel-setup>Отмена</button>
+        </div>
+      </form>
+      <p class="two-factor-copy">Ключ истечёт через 10 минут, если настройка не будет подтверждена.</p>
+    </div>`;
+  slot.querySelector('#two-factor-enable-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await api('/api/profile/2fa/enable', {
+        method: 'POST',
+        body: JSON.stringify(Object.fromEntries(new FormData(form).entries())),
+      });
+      state.user.two_factor_enabled = true;
+      state.twoFactorRecoveryCodes = result.recovery_codes;
+      render();
+      notify(result.message);
+    } catch (error) {
+      notify(error.message, 'error');
+      button.disabled = false;
+    }
+  });
+  slot.querySelector('[data-two-factor-cancel-setup]').addEventListener('click', () => {
+    cancelTwoFactorSetup(controls);
+  });
+}
+
+async function cancelTwoFactorSetup(controls) {
+  try {
+    await api('/api/profile/2fa/cancel-setup', { method: 'POST', body: '{}' });
+    renderTwoFactorControls();
+  } catch (error) {
+    notify(error.message, 'error');
+  }
+}
+
+function renderTwoFactorReauthentication(controls, action) {
+  const slot = controls.querySelector('.two-factor-form-slot');
+  const recovery = action === 'recovery-codes';
+  slot.innerHTML = `
+    <form class="two-factor-form" id="two-factor-reauth-form">
+      <label><span class="field-label">Подтвердите пароль</span>${passwordField('two-factor-reauth-password', 'password', 'current-password')}</label>
+      ${recovery ? '<label><span class="field-label">Код Authenticator или резервный код</span><input class="text-input" name="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="19" required></label>' : '<p class="two-factor-copy">После отключения для входа будет достаточно логина и пароля.</p>'}
+      <div class="two-factor-actions">
+        <button class="button ${recovery ? 'button-primary' : 'button-quiet'}" type="submit">${recovery ? 'Создать новые коды' : 'Подтвердить отключение'}</button>
+        <button class="button button-outline" type="button" data-two-factor-cancel>Отмена</button>
+      </div>
+    </form>`;
+  slot.querySelector('#two-factor-reauth-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await api(`/api/profile/2fa/${action}`, {
+        method: 'POST',
+        body: JSON.stringify(Object.fromEntries(new FormData(form).entries())),
+      });
+      if (recovery) {
+        state.twoFactorRecoveryCodes = result.recovery_codes;
+      } else {
+        state.user.two_factor_enabled = false;
+        state.twoFactorRecoveryCodes = null;
+      }
+      render();
+      notify(result.message);
+    } catch (error) {
+      notify(error.message, 'error');
+      button.disabled = false;
+    }
+  });
+  slot.querySelector('[data-two-factor-cancel]').addEventListener('click', () => {
+    renderTwoFactorControls();
   });
 }
 
@@ -488,7 +755,7 @@ function showUserModal(user = null) {
       <label><span class="field-label">Логин</span><input class="text-input" name="username" maxlength="80" required value="${escapeHtml(user?.username || '')}"></label>
       <label><span class="field-label">Имя</span><input class="text-input" name="first_name" maxlength="100" required value="${escapeHtml(user?.first_name || '')}"></label>
       <label><span class="field-label">Фамилия</span><input class="text-input" name="last_name" maxlength="100" required value="${escapeHtml(user?.last_name || '')}"></label>
-      <label><span class="field-label">Новый пароль ${editing ? '<span class="optional-label">оставьте пустым, чтобы не менять</span>' : ''}</span><input class="text-input" name="password" type="password" ${editing ? '' : 'required'} minlength="7" autocomplete="new-password"></label>
+      <label><span class="field-label">Новый пароль ${editing ? '<span class="optional-label">оставьте пустым, чтобы не менять</span>' : ''}</span>${passwordField('admin-password', 'password', 'new-password', !editing, 7)}</label>
       ${editing ? `<label><span class="field-label">Роль</span><select class="text-input" name="role"><option value="user" ${user.role === 'user' ? 'selected' : ''}>Пользователь</option><option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Администратор</option></select></label>` : ''}
       <div class="field-pair"><label><span class="field-label">Страна</span><input class="text-input" name="country" maxlength="120" value="${escapeHtml(user?.country || '')}"></label><label><span class="field-label">Город</span><input class="text-input" name="city" maxlength="120" value="${escapeHtml(user?.city || '')}"></label></div>
       <label><span class="field-label">Улица <span class="optional-label">необязательно</span></span><input class="text-input" name="street" maxlength="160" value="${escapeHtml(user?.street || '')}"></label>
@@ -560,8 +827,8 @@ function render() {
   if (state.page === 'admin') renderAdmin();
 }
 
-api('/api/me').then(({ user }) => {
-  state.user = user;
+api('/api/me').then(({ user, two_factor_enabled }) => {
+  state.user = { ...user, two_factor_enabled };
   render();
 }).catch((error) => {
   if (!error.message.includes('войдите')) notify(error.message, 'error');

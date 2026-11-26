@@ -1,0 +1,4 @@
+.env
+.env.docker
+/storage/uploads/*
+!/storage/uploads/.gitkeep

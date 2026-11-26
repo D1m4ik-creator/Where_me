@@ -1,0 +1,8 @@
+.git
+.env
+.env.*
+!.env.docker.example
+storage/uploads/*
+!storage/uploads/.gitkeep
+README.md
+Техническое_задание_Веб_сервис_география_пользователей.md

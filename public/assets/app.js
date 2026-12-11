@@ -1,6 +1,6 @@
 const app = document.querySelector('#app');
 const toast = document.querySelector('#toast');
-const state = { user: null, page: 'home', map: null, users: [], twoFactorRecoveryCodes: null };
+const state = { user: null, page: 'home', map: null, twoFactorRecoveryCodes: null };
 
 app.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-toggle-password]');
@@ -227,7 +227,7 @@ function renderTwoFactorChallenge() {
 
 function navItem(page, icon, label) {
   return `<button class="nav-item ${state.page === page ? 'nav-active' : ''}" data-page="${page}">
-    <span class="nav-icon">${icon}</span><span>${label}</span>${state.page === page ? '<span class="nav-indicator"></span>' : ''}
+    <span class="nav-icon">${icon}</span><span>${label}</span>
   </button>`;
 }
 
@@ -260,8 +260,7 @@ function renderShell() {
   }));
   app.querySelector('.logout-button').addEventListener('click', async () => {
     try {
-      const result = await api('/api/auth/logout', { method: 'POST', body: '{}' });
-      document.querySelector('meta[name="csrf-token"]').content = result.csrf_token;
+      await api('/api/auth/logout', { method: 'POST', body: '{}' });
       state.user = null;
       state.page = 'home';
       render();
@@ -304,7 +303,6 @@ async function renderMap() {
   try {
     const result = await api('/api/map/users');
     if (state.page !== 'map') return;
-    state.users = result.users;
     content.querySelector('#map-count').textContent = `${result.users.length} ${result.users.length === 1 ? 'участник' : 'участников'} на карте`;
     if (!window.maplibregl) throw new Error('Библиотека карты не загрузилась. Обновите страницу.');
     if (!result.users.length) {
@@ -622,7 +620,7 @@ function renderTwoFactorSetupStart(controls) {
     }
   });
   slot.querySelector('[data-two-factor-cancel-setup]').addEventListener('click', () => {
-    cancelTwoFactorSetup(controls);
+    cancelTwoFactorSetup();
   });
 }
 
@@ -674,11 +672,11 @@ function renderTwoFactorSetupConfirmation(controls, setup) {
     }
   });
   slot.querySelector('[data-two-factor-cancel-setup]').addEventListener('click', () => {
-    cancelTwoFactorSetup(controls);
+    cancelTwoFactorSetup();
   });
 }
 
-async function cancelTwoFactorSetup(controls) {
+async function cancelTwoFactorSetup() {
   try {
     await api('/api/profile/2fa/cancel-setup', { method: 'POST', body: '{}' });
     renderTwoFactorControls();
@@ -798,7 +796,6 @@ async function deleteUser(user) {
   try {
     const result = await api(`/api/admin/users/${user.id}`, { method: 'DELETE' });
     if (Number(user.id) === Number(state.user.id)) {
-      document.querySelector('meta[name="csrf-token"]').content = result.csrf_token;
       state.user = null;
       render();
     } else {

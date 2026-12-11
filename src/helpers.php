@@ -40,13 +40,7 @@ function currentUser(): ?array
         return null;
     }
 
-    $query = database()->prepare(
-        'SELECT u.id, u.username, u.role, p.first_name, p.last_name, p.photo_path,
-                p.country, p.city, p.street, p.latitude, p.longitude
-         FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.id = :id'
-    );
-    $query->execute(['id' => $_SESSION['user_id']]);
-    $user = $query->fetch();
+    $user = userById((int) $_SESSION['user_id']);
     if (!$user) {
         unset($_SESSION['user_id']);
         return null;
@@ -139,4 +133,43 @@ function requireUsername(mixed $username): string
         jsonResponse(['error' => 'Логин должен содержать от 1 до 80 символов без пробелов.'], 422);
     }
     return $username;
+}
+
+function userById(int $id): ?array
+{
+    $query = database()->prepare(
+        'SELECT u.id, u.username, u.role, p.first_name, p.last_name, p.photo_path,
+                p.country, p.city, p.street, p.latitude, p.longitude
+         FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.id = :id'
+    );
+    $query->execute(['id' => $id]);
+    $user = $query->fetch();
+    return $user ?: null;
+}
+
+function configuredAppKey(): string
+{
+    $appKey = envValue('APP_KEY');
+    if (strlen($appKey) < 32 || str_contains($appKey, 'replace-with')) {
+        jsonResponse(['error' => 'Сервис не настроен: задайте APP_KEY в .env.'], 503);
+    }
+    return $appKey;
+}
+
+function requestIpHash(string $appKey): string
+{
+    return hash_hmac('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), $appKey);
+}
+
+function enforceLoginAttemptLimit(PDO $pdo, string $ipHash): void
+{
+    $pdo->prepare("DELETE FROM login_attempts WHERE attempted_at < CURRENT_TIMESTAMP - INTERVAL '1 day'")->execute();
+    $counter = $pdo->prepare(
+        "SELECT COUNT(*) FROM login_attempts
+         WHERE ip_hash = :ip AND attempted_at > CURRENT_TIMESTAMP - INTERVAL '15 minutes'"
+    );
+    $counter->execute(['ip' => $ipHash]);
+    if ((int) $counter->fetchColumn() >= 10) {
+        jsonResponse(['error' => 'Слишком много неудачных попыток. Попробуйте через 15 минут.'], 429);
+    }
 }

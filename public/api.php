@@ -65,18 +65,10 @@ try {
         $data = requestData();
         $username = is_string($data['username'] ?? null) ? trim($data['username']) : '';
         $password = is_string($data['password'] ?? null) && strlen($data['password']) <= 4096 ? $data['password'] : '';
-        $appKey = envValue('APP_KEY');
-        if (strlen($appKey) < 32 || str_contains($appKey, 'replace-with')) {
-            jsonResponse(['error' => 'Сервис не настроен: задайте APP_KEY в .env.'], 503);
-        }
-        $ipHash = hash_hmac('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), $appKey);
+        $appKey = configuredAppKey();
+        $ipHash = requestIpHash($appKey);
         $pdo = database();
-        $pdo->prepare("DELETE FROM login_attempts WHERE attempted_at < CURRENT_TIMESTAMP - INTERVAL '1 day'")->execute();
-        $counter = $pdo->prepare("SELECT COUNT(*) FROM login_attempts WHERE ip_hash = :ip AND attempted_at > CURRENT_TIMESTAMP - INTERVAL '15 minutes'");
-        $counter->execute(['ip' => $ipHash]);
-        if ((int) $counter->fetchColumn() >= 10) {
-            jsonResponse(['error' => 'Слишком много неудачных попыток. Попробуйте через 15 минут.'], 429);
-        }
+        enforceLoginAttemptLimit($pdo, $ipHash);
 
         $query = $pdo->prepare(
             'SELECT u.id, u.password_hash,
@@ -128,7 +120,7 @@ try {
         }
 
         $appKey = configuredAppKey();
-        $ipHash = hash_hmac('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), $appKey);
+        $ipHash = requestIpHash($appKey);
         $pdo = database();
         enforceTwoFactorAttemptLimit($pdo, $pendingUserId, $ipHash);
         $data = requestData();
@@ -190,7 +182,7 @@ try {
         $data = requestData();
         $pdo = database();
         $appKey = configuredAppKey();
-        $ipHash = hash_hmac('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), $appKey);
+        $ipHash = requestIpHash($appKey);
         confirmTwoFactorPassword($pdo, (int) $user['id'], $data['password'] ?? null, $ipHash);
         $secret = generateTotpSecret();
         $statement = $pdo->prepare(
@@ -223,7 +215,7 @@ try {
         $data = requestData();
         $pdo = database();
         $appKey = configuredAppKey();
-        $ipHash = hash_hmac('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), $appKey);
+        $ipHash = requestIpHash($appKey);
         confirmTwoFactorPassword($pdo, (int) $user['id'], $data['password'] ?? null, $ipHash);
         enforceTwoFactorAttemptLimit($pdo, (int) $user['id'], $ipHash);
         $code = is_string($data['code'] ?? null) ? trim($data['code']) : '';
@@ -249,9 +241,7 @@ try {
                 jsonResponse(['error' => 'Неверный код приложения. Проверьте время на устройстве и попробуйте снова.'], 422);
             }
 
-            $codes = generateRecoveryCodes();
-            $pdo->prepare('DELETE FROM two_factor_recovery_codes WHERE user_id = :id')->execute(['id' => $user['id']]);
-            storeRecoveryCodes($pdo, (int) $user['id'], $codes, $appKey);
+            $codes = replaceRecoveryCodes($pdo, (int) $user['id'], $appKey);
             $pdo->prepare(
                 'UPDATE user_two_factor SET enabled_at = CURRENT_TIMESTAMP,
                  setup_expires_at = NULL, last_used_counter = :counter WHERE user_id = :id'
@@ -283,7 +273,7 @@ try {
         $data = requestData();
         $pdo = database();
         $appKey = configuredAppKey();
-        $ipHash = hash_hmac('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), $appKey);
+        $ipHash = requestIpHash($appKey);
         confirmTwoFactorPassword($pdo, (int) $user['id'], $data['password'] ?? null, $ipHash);
         $pdo->beginTransaction();
         try {
@@ -310,7 +300,7 @@ try {
         $data = requestData();
         $pdo = database();
         $appKey = configuredAppKey();
-        $ipHash = hash_hmac('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), $appKey);
+        $ipHash = requestIpHash($appKey);
         confirmTwoFactorPassword($pdo, (int) $user['id'], $data['password'] ?? null, $ipHash);
         enforceTwoFactorAttemptLimit($pdo, (int) $user['id'], $ipHash);
         $code = is_string($data['code'] ?? null) ? trim($data['code']) : '';
@@ -321,9 +311,7 @@ try {
                 recordTwoFactorFailure($pdo, (int) $user['id'], $ipHash);
                 jsonResponse(['error' => 'Неверный код приложения или резервный код.'], 422);
             }
-            $codes = generateRecoveryCodes();
-            $pdo->prepare('DELETE FROM two_factor_recovery_codes WHERE user_id = :id')->execute(['id' => $user['id']]);
-            storeRecoveryCodes($pdo, (int) $user['id'], $codes, $appKey);
+            $codes = replaceRecoveryCodes($pdo, (int) $user['id'], $appKey);
             $pdo->prepare('DELETE FROM two_factor_attempts WHERE user_id = :id')->execute(['id' => $user['id']]);
             $pdo->commit();
         } catch (Throwable $exception) {
@@ -478,7 +466,7 @@ try {
             }
             throw $exception;
         }
-        jsonResponse(['user' => publicUser(currentUserById($id)), 'message' => 'Пользователь создан.'], 201);
+        jsonResponse(['user' => publicUser(userById($id)), 'message' => 'Пользователь создан.'], 201);
     }
 
     if (preg_match('#\A/api/admin/users/(\d+)(?:/(role))?\z#', $path, $matches)) {
@@ -612,97 +600,11 @@ try {
             }
             throw $exception;
         }
-        jsonResponse(['user' => publicUser(currentUserById($targetId)), 'message' => 'Данные пользователя обновлены.']);
+        jsonResponse(['user' => publicUser(userById($targetId)), 'message' => 'Данные пользователя обновлены.']);
     }
 
     jsonResponse(['error' => 'Маршрут не найден.'], 404);
 } catch (Throwable $exception) {
     error_log((string) $exception);
     jsonResponse(['error' => 'Внутренняя ошибка сервиса. Проверьте конфигурацию и журнал приложения.'], 500);
-}
-
-function currentUserById(int $id): array
-{
-    $query = database()->prepare(
-        'SELECT u.id, u.username, u.role, p.first_name, p.last_name, p.photo_path,
-                p.country, p.city, p.street, p.latitude, p.longitude
-         FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.id = :id'
-    );
-    $query->execute(['id' => $id]);
-    $user = $query->fetch();
-    if (!$user) {
-        throw new RuntimeException('User disappeared after update.');
-    }
-    return $user;
-}
-
-function configuredAppKey(): string
-{
-    $appKey = envValue('APP_KEY');
-    if (strlen($appKey) < 32 || str_contains($appKey, 'replace-with')) {
-        jsonResponse(['error' => 'Сервис не настроен: задайте APP_KEY в .env.'], 503);
-    }
-    return $appKey;
-}
-
-function passwordMatchesForUser(PDO $pdo, int $userId, mixed $password): bool
-{
-    if (!is_string($password) || strlen($password) > 4096) {
-        return false;
-    }
-    $query = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id');
-    $query->execute(['id' => $userId]);
-    $hash = $query->fetchColumn();
-    return is_string($hash) && password_verify($password, $hash);
-}
-
-function confirmTwoFactorPassword(PDO $pdo, int $userId, mixed $password, string $ipHash): void
-{
-    $pdo->prepare("DELETE FROM login_attempts WHERE attempted_at < CURRENT_TIMESTAMP - INTERVAL '1 day'")->execute();
-    $counter = $pdo->prepare(
-        "SELECT COUNT(*) FROM login_attempts
-         WHERE ip_hash = :ip AND attempted_at > CURRENT_TIMESTAMP - INTERVAL '15 minutes'"
-    );
-    $counter->execute(['ip' => $ipHash]);
-    if ((int) $counter->fetchColumn() >= 10) {
-        jsonResponse(['error' => 'Слишком много неудачных попыток. Попробуйте через 15 минут.'], 429);
-    }
-    if (!passwordMatchesForUser($pdo, $userId, $password)) {
-        $pdo->prepare('INSERT INTO login_attempts (ip_hash) VALUES (:ip)')->execute(['ip' => $ipHash]);
-        jsonResponse(['error' => 'Неверный пароль подтверждения.'], 422);
-    }
-    $pdo->prepare('DELETE FROM login_attempts WHERE ip_hash = :ip')->execute(['ip' => $ipHash]);
-}
-
-function enforceTwoFactorAttemptLimit(PDO $pdo, int $userId, string $ipHash): void
-{
-    $pdo->prepare("DELETE FROM two_factor_attempts WHERE attempted_at < CURRENT_TIMESTAMP - INTERVAL '1 day'")->execute();
-    $query = $pdo->prepare(
-        "SELECT COUNT(*) FROM two_factor_attempts
-         WHERE attempted_at > CURRENT_TIMESTAMP - INTERVAL '15 minutes'
-           AND (user_id = :user_id OR ip_hash = :ip_hash)"
-    );
-    $query->execute(['user_id' => $userId, 'ip_hash' => $ipHash]);
-    if ((int) $query->fetchColumn() >= 5) {
-        jsonResponse(['error' => 'Слишком много попыток подтверждения. Попробуйте через 15 минут.'], 429);
-    }
-}
-
-function recordTwoFactorFailure(PDO $pdo, int $userId, string $ipHash): void
-{
-    $pdo->prepare('INSERT INTO two_factor_attempts (user_id, ip_hash) VALUES (:user_id, :ip_hash)')
-        ->execute(['user_id' => $userId, 'ip_hash' => $ipHash]);
-}
-
-function storeRecoveryCodes(PDO $pdo, int $userId, array $codes, string $appKey): void
-{
-    $insert = $pdo->prepare(
-        'INSERT INTO two_factor_recovery_codes (user_id, code_hash) VALUES (:user_id, :code_hash)'
-    );
-    foreach ($codes as $code) {
-        $insert->execute([
-            'user_id' => $userId,
-            'code_hash' => hashRecoveryCode($code, $appKey),
-        ]);
-    }
 }

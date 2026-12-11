@@ -31,7 +31,7 @@ function encodeTotpBase32(string $value): string
 
 function decodeTotpBase32(string $encoded): string
 {
-    $encoded = strtoupper(rtrim(str_replace('=', '', $encoded), '='));
+    $encoded = strtoupper(str_replace('=', '', $encoded));
     if ($encoded === '' || preg_match('/\A[A-Z2-7]+\z/', $encoded) !== 1) {
         throw new InvalidArgumentException('Invalid TOTP secret.');
     }
@@ -194,8 +194,9 @@ function verifyAndConsumeTwoFactorCode(PDO $pdo, int $userId, string $code, stri
     }
     $codes = $pdo->prepare('SELECT id, code_hash FROM two_factor_recovery_codes WHERE user_id = :id FOR UPDATE');
     $codes->execute(['id' => $userId]);
+    $codeHash = hashRecoveryCode($normalized, $appKey);
     foreach ($codes->fetchAll() as $recoveryCode) {
-        if (hash_equals($recoveryCode['code_hash'], hashRecoveryCode($normalized, $appKey))) {
+        if (hash_equals($recoveryCode['code_hash'], $codeHash)) {
             $pdo->prepare('DELETE FROM two_factor_recovery_codes WHERE id = :id')->execute(['id' => $recoveryCode['id']]);
             return true;
         }
@@ -209,4 +210,61 @@ function deriveTwoFactorKey(string $appKey, string $purpose): string
         throw new RuntimeException('APP_KEY must contain at least 32 characters to use two-factor authentication.');
     }
     return hash_hmac('sha256', 'WhereI/2FA/' . $purpose . '/v1', $appKey, true);
+}
+
+function passwordMatchesForUser(PDO $pdo, int $userId, mixed $password): bool
+{
+    if (!is_string($password) || strlen($password) > 4096) {
+        return false;
+    }
+    $query = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id');
+    $query->execute(['id' => $userId]);
+    $hash = $query->fetchColumn();
+    return is_string($hash) && password_verify($password, $hash);
+}
+
+function confirmTwoFactorPassword(PDO $pdo, int $userId, mixed $password, string $ipHash): void
+{
+    enforceLoginAttemptLimit($pdo, $ipHash);
+    if (!passwordMatchesForUser($pdo, $userId, $password)) {
+        $pdo->prepare('INSERT INTO login_attempts (ip_hash) VALUES (:ip)')->execute(['ip' => $ipHash]);
+        jsonResponse(['error' => 'Неверный пароль подтверждения.'], 422);
+    }
+    $pdo->prepare('DELETE FROM login_attempts WHERE ip_hash = :ip')->execute(['ip' => $ipHash]);
+}
+
+function enforceTwoFactorAttemptLimit(PDO $pdo, int $userId, string $ipHash): void
+{
+    $pdo->prepare("DELETE FROM two_factor_attempts WHERE attempted_at < CURRENT_TIMESTAMP - INTERVAL '1 day'")->execute();
+    $query = $pdo->prepare(
+        "SELECT COUNT(*) FROM two_factor_attempts
+         WHERE attempted_at > CURRENT_TIMESTAMP - INTERVAL '15 minutes'
+           AND (user_id = :user_id OR ip_hash = :ip_hash)"
+    );
+    $query->execute(['user_id' => $userId, 'ip_hash' => $ipHash]);
+    if ((int) $query->fetchColumn() >= 5) {
+        jsonResponse(['error' => 'Слишком много попыток подтверждения. Попробуйте через 15 минут.'], 429);
+    }
+}
+
+function recordTwoFactorFailure(PDO $pdo, int $userId, string $ipHash): void
+{
+    $pdo->prepare('INSERT INTO two_factor_attempts (user_id, ip_hash) VALUES (:user_id, :ip_hash)')
+        ->execute(['user_id' => $userId, 'ip_hash' => $ipHash]);
+}
+
+function replaceRecoveryCodes(PDO $pdo, int $userId, string $appKey): array
+{
+    $codes = generateRecoveryCodes();
+    $pdo->prepare('DELETE FROM two_factor_recovery_codes WHERE user_id = :id')->execute(['id' => $userId]);
+    $insert = $pdo->prepare(
+        'INSERT INTO two_factor_recovery_codes (user_id, code_hash) VALUES (:user_id, :code_hash)'
+    );
+    foreach ($codes as $code) {
+        $insert->execute([
+            'user_id' => $userId,
+            'code_hash' => hashRecoveryCode($code, $appKey),
+        ]);
+    }
+    return $codes;
 }

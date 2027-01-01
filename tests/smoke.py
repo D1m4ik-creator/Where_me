@@ -75,7 +75,18 @@ user.request("/api/admin/users", expected=403)
 user.request("/api/profile", "PUT", {"first_name": "", "last_name": "Test"}, expected=422)
 profile = {"first_name": "Test", "last_name": "User", "country": None, "city": None, "street": None}
 assert user.request("/api/profile", "PUT", profile)["user"]["first_name"] == "Test"
-assert user.request("/api/map/users")["users"] == []
+points = user.request("/api/map/users")["users"]
+if "--map-fixture" in sys.argv:
+    assert len(points) == 1
+    point = points[0]
+    assert point["id"] != user_id
+    assert point == {
+        "id": point["id"], "first_name": "Test", "last_name": "Point",
+        "city": "Kazan", "country": "Russia", "photo_url": None,
+        "latitude": 55.78, "longitude": 49.13,
+    }, "Unexpected public map fields or coordinate precision"
+else:
+    assert points == []
 png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRmgAAAAASUVORK5CYII=")
 body = b"--reviewboundary\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"test.png\"\r\nContent-Type: image/png\r\n\r\n" + png + b"\r\n--reviewboundary--\r\n"
 photo = user.request("/api/profile/photo", "POST", body, content_type="multipart/form-data; boundary=reviewboundary")["user"]["photo_url"]
@@ -106,6 +117,10 @@ assert not user.request("/api/me")["two_factor_enabled"]
 admin = Client()
 assert login(admin, "review_admin", "ReviewAdmin123!")["user"]["role"] == "admin"
 admin_id = admin.request("/api/me")["user"]["id"]
+if "--map-fixture" in sys.argv:
+    assert point["id"] == admin_id
+    admin.request("/api/profile", "PUT", profile)
+    assert user.request("/api/map/users")["users"] == []
 admin.request(f"/api/admin/users/{admin_id}/role", "PATCH", {"role": "user"}, expected=409)
 admin.request(f"/api/admin/users/{admin_id}", "DELETE", expected=409)
 created = admin.request("/api/admin/users", "POST", {"username": "review_extra", "password": "ReviewExtra123!", "first_name": "Another", "last_name": "User"}, expected=201)["user"]

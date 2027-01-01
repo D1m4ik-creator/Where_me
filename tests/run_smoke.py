@@ -32,6 +32,14 @@ try:
     env.update(DATABASE_DSN=f'pgsql:host=127.0.0.1;port={port};dbname=review',DATABASE_USER='review',DATABASE_PASSWORD=password,APP_KEY=secrets.token_hex(32),INITIAL_ADMIN_USERNAME='review_admin',INITIAL_ADMIN_PASSWORD='ReviewAdmin123!')
     call(php+['bin/migrate.php'],env=env)
     call(php+['bin/ensure-admin.php'],env=env)
+    # Seed only the temporary database; the directory test must not call a geocoder.
+    seed = """
+        UPDATE profiles SET first_name = 'Test', last_name = 'Point',
+            country = 'Russia', city = 'Kazan', street = 'Private Street',
+            latitude = 55.78432, longitude = 49.12876
+        WHERE user_id = (SELECT id FROM users WHERE username = 'review_admin')
+    """
+    call(docker + ['exec', name, 'psql', '-U', 'review', '-d', 'review', '-c', seed])
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
         http_port=sock.getsockname()[1]
@@ -42,7 +50,7 @@ try:
                 with socket.create_connection(('127.0.0.1',http_port),timeout=1):break
             except OSError: time.sleep(1)
         else: raise RuntimeError('PHP server not ready')
-        try: call([sys.executable,'tests/smoke.py',f'http://127.0.0.1:{http_port}'])
+        try: call([sys.executable,'tests/smoke.py',f'http://127.0.0.1:{http_port}', '--map-fixture'])
         except subprocess.CalledProcessError:
             f.flush()
             f.seek(0)

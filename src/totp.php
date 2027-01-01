@@ -212,17 +212,6 @@ function deriveTwoFactorKey(string $appKey, string $purpose): string
     return hash_hmac('sha256', 'WhereI/2FA/' . $purpose . '/v1', $appKey, true);
 }
 
-function passwordMatchesForUser(PDO $pdo, int $userId, mixed $password): bool
-{
-    if (!is_string($password) || strlen($password) > 4096) {
-        return false;
-    }
-    $query = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id');
-    $query->execute(['id' => $userId]);
-    $hash = $query->fetchColumn();
-    return is_string($hash) && password_verify($password, $hash);
-}
-
 function confirmTwoFactorPassword(PDO $pdo, int $userId, mixed $password, string $ipHash): void
 {
     enforceLoginAttemptLimit($pdo, $ipHash);

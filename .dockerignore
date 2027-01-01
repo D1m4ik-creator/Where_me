@@ -1,10 +1,7 @@
 .git
 .env
 .env.*
-!.env.docker.example
 storage/uploads/*
 !storage/uploads/.gitkeep
-README.md
-
-HANDOFF.md
+*.md
 *.docx

@@ -80,14 +80,12 @@ function changePassword(): never
 {
     $user = requireUser();
     $data = requestData();
-    $currentPassword = is_string($data['current_password'] ?? null) ? $data['current_password'] : '';
     $newPassword = validatePassword($data['new_password'] ?? null);
-    $query = database()->prepare('SELECT password_hash FROM users WHERE id = :id');
-    $query->execute(['id' => $user['id']]);
-    if (!password_verify($currentPassword, (string) $query->fetchColumn())) {
+    $pdo = database();
+    if (!passwordMatchesForUser($pdo, (int) $user['id'], $data['current_password'] ?? null)) {
         jsonResponse(['error' => 'Старый пароль указан неверно.'], 422);
     }
-    database()->prepare('UPDATE users SET password_hash = :hash, updated_at = CURRENT_TIMESTAMP WHERE id = :id')
+    $pdo->prepare('UPDATE users SET password_hash = :hash, updated_at = CURRENT_TIMESTAMP WHERE id = :id')
         ->execute(['hash' => password_hash($newPassword, PASSWORD_DEFAULT), 'id' => $user['id']]);
     jsonResponse(['message' => 'Пароль изменён.']);
 }

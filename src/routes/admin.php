@@ -18,9 +18,8 @@ function createAdminUser(): never
     $data = requestData();
     $username = requireUsername($data['username'] ?? null);
     $password = validatePassword($data['password'] ?? null);
-    $firstName = validateText($data['first_name'] ?? null, 'имя', 100, true);
-    $lastName = validateText($data['last_name'] ?? null, 'фамилия', 100, true);
-    $id = insertAccount($username, $password, $firstName, $lastName);
+    $fields = addProfileCoordinates(profileFields($data), null);
+    $id = insertAccount($username, $password, $fields);
     jsonResponse(['user' => publicUser(userById($id)), 'message' => 'Пользователь создан.'], 201);
 }
 

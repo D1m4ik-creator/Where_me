@@ -129,6 +129,17 @@ function publicUser(array $row): array
     ];
 }
 
+function passwordMatchesForUser(PDO $pdo, int $userId, mixed $password): bool
+{
+    if (!is_string($password) || strlen($password) > 4096) {
+        return false;
+    }
+    $query = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id');
+    $query->execute(['id' => $userId]);
+    $hash = $query->fetchColumn();
+    return is_string($hash) && password_verify($password, $hash);
+}
+
 function requireUsername(mixed $username): string
 {
     if (!is_string($username)) {

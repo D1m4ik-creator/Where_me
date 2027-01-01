@@ -7,7 +7,7 @@
 Нужен Docker Desktop с Docker Compose. Для новой установки в PowerShell:
 
 ```powershell
-Copy-Item .env.docker.example .env
+Copy-Item .env.example .env
 ```
 
 В `.env` задайте случайный `APP_KEY` длиной не менее 32 символов, пароль PostgreSQL и логин/пароль первого администратора. Если проект уже настроен, не перезаписывайте `.env`: ключ нужен для существующих настроек 2FA.

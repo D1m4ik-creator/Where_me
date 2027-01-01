@@ -1,4 +1,6 @@
 .env
-.env.docker
+.env.*
+!.env.example
 /storage/uploads/*
 !/storage/uploads/.gitkeep
+~$*.docx

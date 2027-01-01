@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-function insertAccount(string $username, string $password, string $firstName = '', string $lastName = ''): int
+function insertAccount(string $username, string $password, ?array $fields = null): int
 {
     $pdo = database();
     $pdo->beginTransaction();
@@ -9,8 +9,10 @@ function insertAccount(string $username, string $password, string $firstName = '
         $insert = $pdo->prepare('INSERT INTO users (username, password_hash) VALUES (:username, :password) RETURNING id');
         $insert->execute(['username' => $username, 'password' => password_hash($password, PASSWORD_DEFAULT)]);
         $id = (int) $insert->fetchColumn();
-        $pdo->prepare('INSERT INTO profiles (user_id, first_name, last_name) VALUES (:id, :first, :last)')
-            ->execute(['id' => $id, 'first' => $firstName, 'last' => $lastName]);
+        $pdo->prepare('INSERT INTO profiles (user_id) VALUES (:id)')->execute(['id' => $id]);
+        if ($fields !== null) {
+            writeProfile($pdo, $id, $fields);
+        }
         $pdo->commit();
         return $id;
     } catch (Throwable $exception) {
@@ -35,7 +37,7 @@ function profileFields(array $data): array
     ];
 }
 
-function addProfileCoordinates(array $fields, array $current): array
+function addProfileCoordinates(array $fields, ?array $current): array
 {
     try {
         [$fields['latitude'], $fields['longitude']] = coordinatesForAddress(

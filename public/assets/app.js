@@ -1,4 +1,5 @@
 const navigationIcons = {
+  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
   shield: '<path d="M12 3 4 6v6c0 5 4 8 8 10 4-2 8-5 8-10V6z"/><path d="m8 12 3 3 5-6"/>',
   arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
@@ -103,6 +104,7 @@ function render() {
     state.map.remove();
     state.map = null;
   }
+  if (state.page !== 'admin' || !state.user) state.adminFilters = null;
   if (!state.user) {
     renderAuth('login');
     return;

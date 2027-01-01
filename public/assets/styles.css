@@ -862,3 +862,26 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible {
 .page-content:has(#team-map) .page-heading { margin:2px 0 22px; }
 @media (max-width:800px) { .page-content:has(#team-map) { padding:25px 5% 24px; } }
 @media (max-width:540px) { .page-content:has(#team-map) { padding:21px 16px; } .page-content:has(#team-map) .page-heading { margin-bottom:17px; } }
+
+/* Compact search and role filters for the existing users table. */
+.admin-toolbar { gap: 18px; flex-wrap: wrap; }
+.admin-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.admin-filters label { min-width: 0; margin: 0; }
+.admin-search { position: relative; flex: 1 1 210px; }
+.admin-search > svg { position: absolute; top: 50%; left: 12px; width: 17px; height: 17px; transform: translateY(-50%); color: #64745a; pointer-events: none; }
+.admin-filters .text-input { min-height: 40px; margin: 0; background: #fffaf0; font-size: 12px; }
+.admin-search .text-input { padding-left: 37px; }
+.admin-role-filter { flex: 0 1 164px; }
+.admin-role-filter select { padding-right: 24px; }
+.admin-filters .text-input:disabled { opacity: .6; }
+.admin-empty { padding: 38px 22px; border-top: 1px solid #e2d9c1; text-align: center; }
+.admin-empty[hidden], .admin-panel [data-admin-table][hidden] { display: none; }
+.admin-empty h3 { margin: 0 0 8px; color: #344a37; font-size: 16px; }
+.admin-empty p { max-width: 46ch; margin: 0 auto 17px; color: #5f6b55; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .admin-filters { width: 100%; }
+  .admin-search { flex-basis: 210px; }
+}
+@media (max-width: 420px) {
+  .admin-search, .admin-role-filter { flex: 1 1 100%; }
+}

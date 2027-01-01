@@ -1,22 +1,65 @@
 function renderAdmin() {
+  const adminFilters = state.adminFilters ??= { search: '', role: '' };
   const content = app.querySelector('#page-content');
-  content.innerHTML = `<div class="page-heading"><div><span class="eyebrow">УПРАВЛЕНИЕ ДОСТУПОМ</span><h1>Пользователи</h1><p>Управляйте участниками и ролями сообщества.</p></div><button class="button button-primary" data-add-user>＋ Добавить пользователя</button></div><section class="panel admin-panel"><div class="admin-toolbar"><div><h2>Все участники</h2><p id="admin-count">Загрузка списка…</p></div><span class="admin-label">АДМИНИСТРИРОВАНИЕ</span></div><div class="table-wrap"><table class="user-table"><thead><tr><th scope="col">ПОЛЬЗОВАТЕЛЬ</th><th scope="col">ЛОГИН</th><th scope="col">РОЛЬ</th><th scope="col">МЕСТОПОЛОЖЕНИЕ</th><th scope="col"></th></tr></thead><tbody id="admin-users"></tbody></table></div></section><div id="modal-root"></div>`;
+  content.innerHTML = `<div class="page-heading"><div><span class="eyebrow">УПРАВЛЕНИЕ ДОСТУПОМ</span><h1>Пользователи</h1><p>Управляйте участниками и ролями сообщества.</p></div><button class="button button-primary" data-add-user>＋ Добавить пользователя</button></div><section class="panel admin-panel"><div class="admin-toolbar"><div><h2>Все участники</h2><p id="admin-count" role="status" aria-live="polite">Загрузка списка…</p></div><div class="admin-filters"><label class="admin-search"><span class="visually-hidden">Поиск по имени, логину или месту</span>${navIcon('search')}<input class="text-input" id="admin-search" type="search" placeholder="Имя, логин или место" value="${escapeHtml(adminFilters.search)}" disabled></label><label class="admin-role-filter"><span class="visually-hidden">Фильтр по роли</span><select class="text-input" id="admin-role" disabled><option value="">Все роли</option><option value="admin" ${adminFilters.role === 'admin' ? 'selected' : ''}>Администраторы</option><option value="user" ${adminFilters.role === 'user' ? 'selected' : ''}>Пользователи</option></select></label></div></div><div class="table-wrap" data-admin-table><table class="user-table"><thead><tr><th scope="col">ПОЛЬЗОВАТЕЛЬ</th><th scope="col">ЛОГИН</th><th scope="col">РОЛЬ</th><th scope="col">МЕСТОПОЛОЖЕНИЕ</th><th scope="col"></th></tr></thead><tbody id="admin-users"></tbody></table></div><div class="admin-empty" data-admin-empty hidden></div></section><div id="modal-root"></div>`;
+  const search = content.querySelector('#admin-search');
+  const role = content.querySelector('#admin-role');
+  const count = content.querySelector('#admin-count');
+  const table = content.querySelector('[data-admin-table]');
+  const empty = content.querySelector('[data-admin-empty]');
   content.querySelector('[data-add-user]').addEventListener('click', () => showUserModal());
   api('/api/admin/users').then(({ users }) => {
-    if (state.page !== 'admin' || !content.isConnected) return;
-    content.querySelector('#admin-count').textContent = `${users.length} ${users.length === 1 ? 'аккаунт' : 'аккаунтов'}`;
-    content.querySelector('#admin-users').innerHTML = users.map((user) => `
-      <tr>
-        <td><div class="table-person">${avatar(user, 'avatar-table')}<span><strong>${escapeHtml(`${user.first_name} ${user.last_name}`.trim() || 'Профиль не заполнен')}</strong><small>№ ${user.id}</small></span></div></td>
-        <td class="username-cell">${escapeHtml(user.username)}</td>
-        <td class="role-cell"><span class="role-badge ${user.role === 'admin' ? 'role-admin' : ''}"><i></i>${user.role === 'admin' ? 'Администратор' : 'Пользователь'}</span></td>
-        <td class="location-cell">${escapeHtml([user.city, user.country].filter(Boolean).join(', ') || '—')}</td>
-        <td class="action-cell"><div class="table-actions"><button class="icon-button" title="Изменить" aria-label="Изменить пользователя" data-edit="${user.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-.8L20 7l-4-4L4 15zM13 6l4 4"/></svg></button><button class="icon-button icon-danger" title="Удалить" aria-label="Удалить пользователя" data-delete="${user.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6M10 10v7m4-7v7"/></svg></button></div></td>
-      </tr>`).join('');
-    content.querySelectorAll('[data-edit]').forEach((button) => button.addEventListener('click', () => showUserModal(users.find((u) => u.id === Number(button.dataset.edit)))));
-    content.querySelectorAll('[data-delete]').forEach((button) => button.addEventListener('click', () => deleteUser(users.find((u) => u.id === Number(button.dataset.delete)))));
+    if (state.page !== 'admin' || !count.isConnected) return;
+    function updateUsers() {
+      const terms = adminFilters.search.trim().toLocaleLowerCase('ru').split(/\s+/).filter(Boolean);
+      const filteredUsers = users.filter((user) => {
+        const searchable = [user.first_name, user.last_name, user.username, user.city, user.country, user.id].filter((value) => value != null).join(' ').toLocaleLowerCase('ru');
+        return (!adminFilters.role || user.role === adminFilters.role) && terms.every((term) => searchable.includes(term));
+      });
+      const filtered = terms.length > 0 || Boolean(adminFilters.role);
+      count.textContent = filtered ? `Найдено: ${filteredUsers.length} из ${users.length}` : `Всего участников: ${users.length}`;
+      table.hidden = filteredUsers.length === 0;
+      empty.hidden = filteredUsers.length > 0;
+      if (!filteredUsers.length) {
+        empty.innerHTML = users.length ? '<h3>Никого не нашли</h3><p>Попробуйте другое имя, логин или роль.</p><button class="button button-outline" data-reset-filters>Сбросить фильтры</button>' : '<h3>Пока нет участников</h3><p>Добавьте первого пользователя с помощью кнопки выше.</p>';
+        empty.querySelector('[data-reset-filters]')?.addEventListener('click', () => {
+          adminFilters.search = '';
+          adminFilters.role = '';
+          search.value = '';
+          role.value = '';
+          updateUsers();
+          search.focus();
+        });
+      }
+      content.querySelector('#admin-users').innerHTML = filteredUsers.map((user) => `
+        <tr>
+          <td><div class="table-person">${avatar(user, 'avatar-table')}<span><strong>${escapeHtml(`${user.first_name} ${user.last_name}`.trim() || 'Профиль не заполнен')}</strong><small>№ ${user.id}</small></span></div></td>
+          <td class="username-cell">${escapeHtml(user.username)}</td>
+          <td class="role-cell"><span class="role-badge ${user.role === 'admin' ? 'role-admin' : ''}"><i></i>${user.role === 'admin' ? 'Администратор' : 'Пользователь'}</span></td>
+          <td class="location-cell">${escapeHtml([user.city, user.country].filter(Boolean).join(', ') || '—')}</td>
+          <td class="action-cell"><div class="table-actions"><button class="icon-button" title="Изменить" aria-label="Изменить пользователя" data-edit="${user.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-.8L20 7l-4-4L4 15zM13 6l4 4"/></svg></button><button class="icon-button icon-danger" title="Удалить" aria-label="Удалить пользователя" data-delete="${user.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6M10 10v7m4-7v7"/></svg></button></div></td>
+        </tr>`).join('');
+      content.querySelectorAll('[data-edit]').forEach((button) => button.addEventListener('click', () => showUserModal(users.find((u) => u.id === Number(button.dataset.edit)))));
+      content.querySelectorAll('[data-delete]').forEach((button) => button.addEventListener('click', () => deleteUser(users.find((u) => u.id === Number(button.dataset.delete)))));
+    }
+    search.disabled = false;
+    role.disabled = false;
+    search.addEventListener('input', () => {
+      adminFilters.search = search.value;
+      updateUsers();
+    });
+    role.addEventListener('change', () => {
+      adminFilters.role = role.value;
+      updateUsers();
+    });
+    updateUsers();
   }).catch((error) => {
-    if (content.isConnected) notify(error.message, 'error');
+    if (state.page !== 'admin' || !count.isConnected) return;
+    count.textContent = 'Список недоступен';
+    table.hidden = true;
+    empty.hidden = false;
+    empty.innerHTML = `<h3>Не удалось загрузить участников</h3><p>${escapeHtml(error.message)}</p><button class="button button-outline" data-retry-users>Повторить</button>`;
+    empty.querySelector('[data-retry-users]').addEventListener('click', () => renderAdmin());
   });
 }
 

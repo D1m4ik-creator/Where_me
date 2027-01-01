@@ -3,7 +3,7 @@ function renderProfile() {
   app.querySelector('#page-content').innerHTML = `
     <div class="page-heading"><div><span class="eyebrow">ЛИЧНАЯ ИНФОРМАЦИЯ</span><h1>Мой профиль</h1><p>Расскажите о себе, чтобы коллегам было проще вас найти.</p></div></div>
     <div class="profile-layout">
-      <section class="panel profile-panel"><div class="panel-heading"><div><h2>Основная информация</h2><p>Эти данные появятся в вашей карточке на карте.</p></div><span class="panel-icon">${navIcon('profile')}</span></div>
+      <section class="panel profile-panel"><div class="panel-heading"><div><h2>Основная информация</h2><p>Для участия на карте укажите город и страну.</p></div><span class="panel-icon">${navIcon('profile')}</span></div>
         <form id="profile-form" class="form-grid">
           <div class="photo-row">${avatar(user, 'avatar-large')}<div><strong>Фотография профиля</strong><small>JPEG, PNG или WebP · до 3 МБ</small><label class="button button-outline button-compact" for="photo-input">Загрузить фото</label><input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden"></div></div>
           <div class="field-pair"><label><span class="field-label">Имя <em>*</em></span><input class="text-input" name="first_name" maxlength="100" required value="${escapeHtml(user.first_name || '')}"></label>
@@ -11,7 +11,7 @@ function renderProfile() {
           <div class="field-pair"><label><span class="field-label">Страна</span><input class="text-input" name="country" maxlength="120" placeholder="Например, Россия" value="${escapeHtml(user.country || '')}"></label>
           <label><span class="field-label">Город</span><input class="text-input" name="city" maxlength="120" placeholder="Например, Казань" value="${escapeHtml(user.city || '')}"></label></div>
           <label><span class="field-label">Улица <span class="optional-label">необязательно</span></span><input class="text-input" name="street" maxlength="160" placeholder="Только если хотите уточнить район" value="${escapeHtml(user.street || '')}"></label>
-          <div class="privacy-inline">${navIcon('shield')}<p>На карте появится только приблизительное положение. Улица и адрес не видны другим участникам.</p></div>
+          <div class="privacy-inline">${navIcon('shield')}<p>Команда увидит имя, фото, город, страну и примерную точку на карте. Улица останется скрытой. Чтобы убрать точку, очистите город и сохраните профиль.</p></div>
           <div class="form-actions"><span class="required-note"><em>*</em> Обязательные поля</span><button class="button button-primary" type="submit">Сохранить изменения <span>→</span></button></div>
         </form>
       </section>

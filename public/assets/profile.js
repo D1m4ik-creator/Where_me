@@ -28,11 +28,11 @@ function renderProfile() {
           <div class="field-pair"><label><span class="field-label">Имя <em>*</em></span><input class="text-input" name="first_name" maxlength="100" required value="${escapeHtml(user.first_name || '')}"></label>
           <label><span class="field-label">Фамилия <em>*</em></span><input class="text-input" name="last_name" maxlength="100" required value="${escapeHtml(user.last_name || '')}"></label></div>
           <h2>${navIcon('pin')}Местоположение</h2>
-          <p class="profile-hint">Укажите страну и город, чтобы появиться на карте команды.</p>
-          <div class="field-pair"><label><span class="field-label">Страна</span><input class="text-input" name="country" maxlength="120" placeholder="Например, Россия" value="${escapeHtml(user.country || '')}"></label>
-          <label><span class="field-label">Город</span><input class="text-input" name="city" maxlength="120" placeholder="Например, Казань" value="${escapeHtml(user.city || '')}"></label></div>
-          <label><span class="field-label">Улица <span class="optional-label">необязательно</span></span><input class="text-input" name="street" maxlength="160" placeholder="Только если хотите уточнить район" value="${escapeHtml(user.street || '')}"></label>
-          <p class="profile-visibility">${navIcon('shield')}<span>Коллеги увидят ваше имя, фото, город, страну и примерное местоположение. Улица останется скрытой. Чтобы убрать точку, очистите поле «Город» и сохраните изменения.</span></p>
+          <p class="profile-hint">${user.city && user.country ? 'Чтобы убрать отметку, очистите поле «Город» и сохраните изменения.' : 'Чтобы появиться на карте, укажите страну и город.'}</p>
+          <div class="field-pair"><label><span class="field-label">Страна</span><input class="text-input" name="country" maxlength="120" value="${escapeHtml(user.country || '')}"></label>
+          <label><span class="field-label">Город</span><input class="text-input" name="city" maxlength="120" value="${escapeHtml(user.city || '')}"></label></div>
+          <label><span class="field-label">Улица <span class="optional-label">необязательно</span></span><input class="text-input" name="street" maxlength="160" placeholder="Для уточнения района" value="${escapeHtml(user.street || '')}"></label>
+          <p class="profile-visibility">${navIcon('shield')}<span>Коллегам видны имя, фото, город и страна. Карта показывает примерный район. Улица скрыта.</span></p>
           <div class="form-actions">
             <span class="required-note"><em>*</em> Обязательные поля</span>
             <button class="button button-primary" type="submit">Сохранить изменения</button>
@@ -51,7 +51,7 @@ function renderProfile() {
             <h2>${navIcon('shield')}Двухфакторная защита</h2>
             <div id="two-factor-controls"></div>
             ${state.twoFactorRecoveryCodes ? `<div class="two-factor-recovery-codes" role="status">
-              <p><strong>Сохраните резервные коды.</strong> Каждый код можно использовать один раз. После закрытия они больше не отобразятся.</p>
+              <p><strong>Сохраните резервные коды.</strong> Каждый код действует один раз. После закрытия вы больше не увидите этот список.</p>
               <ol>${state.twoFactorRecoveryCodes.map((code) => `<li><code>${escapeHtml(code)}</code></li>`).join('')}</ol>
               <button type="button" class="button button-outline button-compact" data-hide-recovery-codes>Скрыть коды</button>
             </div>` : ''}

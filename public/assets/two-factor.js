@@ -3,9 +3,9 @@ function renderTwoFactorControls() {
   if (state.user.two_factor_enabled) {
     controls.innerHTML = `
       <p class="two-factor-status"><span class="two-factor-indicator"></span>Защита включена</p>
-      <p class="two-factor-copy">При входе потребуется код из приложения. Резервный код можно использовать вместо него.</p>
+      <p class="two-factor-copy">Для входа нужен код из приложения или резервный код.</p>
       <div class="two-factor-actions">
-        <button type="button" class="button button-outline" data-two-factor-recovery>Новый набор резервных кодов</button>
+        <button type="button" class="button button-outline" data-two-factor-recovery>Обновить резервные коды</button>
         <button type="button" class="button button-quiet" data-two-factor-disable>Отключить 2FA</button>
       </div>
       <div class="two-factor-form-slot"></div>`;
@@ -19,8 +19,8 @@ function renderTwoFactorControls() {
   }
 
   controls.innerHTML = `
-    <p class="two-factor-copy">Подключите Authenticator, чтобы защитить вход дополнительным кодом.</p>
-    <button type="button" class="button button-primary button-wide" data-two-factor-start>Подключить 2FA</button>
+    <p class="two-factor-copy">После ввода пароля понадобится код из приложения.</p>
+    <button type="button" class="button button-primary button-wide" data-two-factor-start>Настроить 2FA</button>
     <div class="two-factor-form-slot"></div>`;
   controls.querySelector('[data-two-factor-start]').addEventListener('click', () => {
     renderTwoFactorSetupStart(controls);
@@ -33,7 +33,7 @@ function renderTwoFactorSetupStart(controls) {
     <form class="two-factor-form" id="two-factor-start-form">
       <label><span class="field-label">Подтвердите пароль</span>${passwordField('two-factor-start-password', 'password', 'current-password')}</label>
       <div class="two-factor-actions">
-        <button class="button button-outline" type="submit">Продолжить настройку</button>
+        <button class="button button-outline" type="submit">Продолжить</button>
         <button class="button button-quiet" type="button" data-two-factor-cancel-setup>Отмена</button>
       </div>
     </form>`;
@@ -73,9 +73,9 @@ function renderTwoFactorSetupConfirmation(controls, setup) {
 
   slot.innerHTML = `
     <div class="two-factor-setup">
-      <p>Отсканируйте код в Google Authenticator, Microsoft Authenticator, 2FAS или другом приложении с поддержкой TOTP.</p>
+      <p>Отсканируйте QR-код в Google Authenticator, 2FAS или другом приложении с поддержкой TOTP.</p>
       <div class="two-factor-qr">${qrMarkup}</div>
-      <p class="two-factor-secret">Если сканирование недоступно, введите ключ вручную: <code>${escapeHtml(setup.secret)}</code></p>
+      <p class="two-factor-secret">Ключ для ручного ввода: <code>${escapeHtml(setup.secret)}</code></p>
       <form class="two-factor-form" id="two-factor-enable-form">
         <label><span class="field-label">Код из приложения</span><input class="text-input" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
         <label><span class="field-label">Подтвердите пароль</span>${passwordField('two-factor-enable-password', 'password', 'current-password')}</label>
@@ -84,7 +84,7 @@ function renderTwoFactorSetupConfirmation(controls, setup) {
           <button class="button button-quiet" type="button" data-two-factor-cancel-setup>Отмена</button>
         </div>
       </form>
-      <p class="two-factor-copy">Ключ истечёт через 10 минут, если настройка не будет подтверждена.</p>
+      <p class="two-factor-copy">Завершите настройку в течение 10 минут. Затем понадобится новый ключ.</p>
     </div>`;
   slot.querySelector('#two-factor-enable-form').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -125,7 +125,7 @@ function renderTwoFactorReauthentication(controls, action) {
   slot.innerHTML = `
     <form class="two-factor-form" id="two-factor-reauth-form">
       <label><span class="field-label">Подтвердите пароль</span>${passwordField('two-factor-reauth-password', 'password', 'current-password')}</label>
-      ${recovery ? '<label><span class="field-label">Код Authenticator или резервный код</span><input class="text-input" name="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="19" required></label>' : '<p class="two-factor-copy">После отключения для входа будет достаточно логина и пароля.</p>'}
+      ${recovery ? '<label><span class="field-label">Код Authenticator или резервный код</span><input class="text-input" name="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="19" required></label>' : '<p class="two-factor-copy">После отключения для входа хватит логина и пароля.</p>'}
       <div class="two-factor-actions">
         <button class="button ${recovery ? 'button-primary' : 'button-quiet'}" type="submit">${recovery ? 'Создать новые коды' : 'Подтвердить отключение'}</button>
         <button class="button button-outline" type="button" data-two-factor-cancel>Отмена</button>

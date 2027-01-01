@@ -99,7 +99,7 @@ function renderHome() {
   }));
 }
 
-function render() {
+function render(mapIds = null) {
   if (state.map) {
     state.map.remove();
     state.map = null;
@@ -112,7 +112,7 @@ function render() {
   if (state.page === 'admin' && state.user.role !== 'admin') state.page = 'home';
   renderShell();
   if (state.page === 'home') renderHome();
-  if (state.page === 'map') renderMap();
+  if (state.page === 'map') renderMap(mapIds);
   if (state.page === 'profile') renderProfile();
   if (state.page === 'admin') renderAdmin();
 }

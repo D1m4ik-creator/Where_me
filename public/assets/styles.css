@@ -885,3 +885,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible {
 @media (max-width: 420px) {
   .admin-search, .admin-role-filter { flex: 1 1 100%; }
 }
+
+.map-toolbar { align-items: center; gap: 12px; }
+.map-toolbar .link-button { min-height: 34px; font-size: 13px; }
+.map-popup strong, .map-popup small { overflow-wrap: anywhere; }
+.map-empty { padding: 18px; }
+.map-empty p { color: #536449; }

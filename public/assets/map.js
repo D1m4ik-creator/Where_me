@@ -1,22 +1,36 @@
-async function renderMap() {
+async function renderMap(mapIds = null) {
   const content = app.querySelector('#page-content');
-  content.innerHTML = `<div class="page-heading"><div><span class="eyebrow">ГЕОГРАФИЯ КОМАНДЫ</span><h1>Карта команды</h1><p>Каждая точка — коллега. Приблизительное положение помогает сохранить приватность.</p></div><span class="map-privacy"><span>⌑</span> Точные адреса скрыты</span></div><div class="map-toolbar"><span class="map-count" id="map-count">Загружаем участников…</span><span class="map-legend"><i></i> Участник команды</span></div><div class="map-frame"><div id="team-map" aria-label="Карта участников команды"></div></div>`;
+  content.innerHTML = `
+    <div class="page-heading">
+      <div><h1>Карта команды</h1><p>Местоположение участников показано приблизительно.</p></div>
+      <button class="button button-outline" data-directory>К списку участников</button>
+    </div>
+    <div class="map-toolbar">
+      <span class="map-count" id="map-count" role="status">Загружаем участников…</span>
+      ${mapIds ? '<button class="link-button" data-map-all>Показать всех</button>' : ''}
+    </div>
+    <div class="map-frame"><div id="team-map" aria-label="Карта участников команды"></div></div>`;
+  content.querySelector('[data-directory]').onclick = () => { state.page = 'home'; render(); };
+  content.querySelector('[data-map-all]')?.addEventListener('click', () => render());
+  const frame = content.querySelector('#team-map');
+  const count = content.querySelector('#map-count');
   try {
-    const result = await api('/api/map/users');
-    if (state.page !== 'map' || !content.isConnected) return;
-    content.querySelector('#map-count').textContent = `${result.users.length} ${result.users.length === 1 ? 'участник' : 'участников'} на карте`;
-    if (!window.maplibregl) throw new Error('Библиотека карты не загрузилась. Обновите страницу.');
-    if (!result.users.length) {
-      content.querySelector('#team-map').innerHTML = '<div class="map-empty"><span>◎</span><strong>Пока ни одной точки</strong><p>Добавьте страну и город в профиле, чтобы появиться на карте.</p><button class="button button-primary" data-map-profile>Открыть профиль →</button></div>';
-      content.querySelector('[data-map-profile]').addEventListener('click', () => { state.page = 'profile'; render(); });
+    const { users } = await api('/api/map/users');
+    if (!content.isConnected) return;
+    const features = mapFeatures(mapIds ? users.filter(user => mapIds.has(user.id)) : users);
+    count.textContent = `На карте: ${features.length} из ${users.length}`;
+    if (!features.length) {
+      frame.innerHTML = `<div class="map-empty">
+        <strong>${users.length ? 'Выбранных участников уже нет на карте' : 'Пока ни одной точки'}</strong>
+        <p>${users.length ? 'Вернитесь к списку или покажите всю команду.' : 'Укажите город и страну в профиле, чтобы появиться на карте.'}</p>
+        ${users.length ? '' : '<button class="button button-primary" data-map-profile>Открыть профиль</button>'}
+      </div>`;
+      frame.querySelector('[data-map-profile]')?.addEventListener('click', () => { state.page = 'profile'; render(); });
       return;
     }
-    const features = mapFeatures(result.users);
-    if (!features.length) throw new Error('Не удалось показать участников: координаты некорректны.');
-
-    content.querySelector('#map-count').textContent = `${features.length} ${features.length === 1 ? 'участник' : 'участников'} на карте`;
+    if (!window.maplibregl) throw new Error('Библиотека карты не загрузилась. Обновите страницу.');
     const map = new maplibregl.Map({
-      container: content.querySelector('#team-map'),
+      container: frame,
       style: 'https://tiles.openfreemap.org/styles/positron',
       center: [12, 25],
       zoom: 2,
@@ -40,14 +54,20 @@ async function renderMap() {
       addTeamLayers(map, features);
       bindTeamMap(map);
       fitTeamMap(map, features);
+      if (mapIds && features.length === 1) showMemberPopup(map, features[0]);
     });
   } catch (error) {
-    if (state.page === 'map' && content.isConnected) notify(error.message, 'error');
+    if (!content.isConnected) return;
+    count.textContent = 'Карта недоступна';
+    frame.innerHTML = `<div class="map-empty"><strong>Не удалось открыть карту</strong>
+      <p>${escapeHtml(error.message)}</p><button class="button button-outline">Повторить</button></div>`;
+    frame.querySelector('button').onclick = () => render(mapIds);
   }
 }
 
 function mapFeatures(users) {
   return users.map((user) => {
+    if (user.latitude == null || user.longitude == null) return null;
     const latitude = Number(user.latitude);
     const longitude = Number(user.longitude);
     if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90
@@ -60,6 +80,7 @@ function mapFeatures(users) {
         first_name: user.first_name || '',
         last_name: user.last_name || '',
         photo_url: user.photo_url || '',
+        place: [user.city, user.country].filter(Boolean).join(', '),
       },
       geometry: { type: 'Point', coordinates: [longitude, latitude] },
     };
@@ -156,39 +177,42 @@ function bindTeamMap(map) {
   });
   map.on('click', 'team-points', (event) => {
     const feature = event.features?.[0];
-    if (!feature) return;
-    const user = feature.properties;
-    const popupContent = document.createElement('div');
-    popupContent.className = 'map-popup';
-    const fallback = document.createElement('span');
-    fallback.className = 'map-popup-avatar map-popup-fallback';
-    fallback.textContent = initials(user);
-    const identity = document.createElement('div');
-    const name = document.createElement('strong');
-    name.textContent = `${user.first_name} ${user.last_name}`.trim();
-    const role = document.createElement('small');
-    role.textContent = 'Участник команды';
-    identity.append(name, role);
-    if (user.photo_url) {
-      const image = document.createElement('img');
-      image.className = 'map-popup-avatar';
-      image.src = user.photo_url;
-      image.alt = '';
-      image.addEventListener('error', () => image.replaceWith(fallback), { once: true });
-      popupContent.append(image, identity);
-    } else {
-      popupContent.append(fallback, identity);
-    }
-    new maplibregl.Popup({ closeButton: false, offset: 14, className: 'team-map-popup' })
-      .setLngLat(feature.geometry.coordinates)
-      .setDOMContent(popupContent)
-      .addTo(map);
+    if (feature) showMemberPopup(map, feature);
   });
+}
+
+function showMemberPopup(map, feature) {
+  const user = feature.properties;
+  const popupContent = document.createElement('div');
+  popupContent.className = 'map-popup';
+  const fallback = document.createElement('span');
+  fallback.className = 'map-popup-avatar map-popup-fallback';
+  fallback.textContent = initials(user);
+  const identity = document.createElement('div');
+  const name = document.createElement('strong');
+  name.textContent = `${user.first_name} ${user.last_name}`.trim();
+  const role = document.createElement('small');
+  role.textContent = user.place || 'Участник команды';
+  identity.append(name, role);
+  if (user.photo_url) {
+    const image = document.createElement('img');
+    image.className = 'map-popup-avatar';
+    image.src = user.photo_url;
+    image.alt = '';
+    image.addEventListener('error', () => image.replaceWith(fallback), { once: true });
+    popupContent.append(image, identity);
+  } else {
+    popupContent.append(fallback, identity);
+  }
+  new maplibregl.Popup({ closeButton: false, offset: 14, className: 'team-map-popup' })
+    .setLngLat(feature.geometry.coordinates)
+    .setDOMContent(popupContent)
+    .addTo(map);
 }
 
 function fitTeamMap(map, features) {
   if (features.length === 1) {
-    map.jumpTo({ center: features[0].geometry.coordinates, zoom: 6 });
+    map.jumpTo({ center: features[0].geometry.coordinates, zoom: 9 });
   } else {
     const bounds = new maplibregl.LngLatBounds();
     features.forEach((feature) => bounds.extend(feature.geometry.coordinates));

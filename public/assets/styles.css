@@ -824,10 +824,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible {
 }
 
 /* Profile: identity, public details and sign-in settings. */
+.page-content:has(> .profile-sheet) { max-width: none; }
 .profile-sheet {
   --profile-space: clamp(24px, 2.4vw, 36px);
-  max-width: 1130px;
-  margin-inline: auto;
   overflow: hidden;
 }
 .profile-identity {

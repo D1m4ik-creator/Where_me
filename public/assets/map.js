@@ -9,10 +9,10 @@ async function renderMap(mapIds = null) {
           <h1>Карта команды</h1>
           <p id="map-count" role="status">Загружаем участников…</p>
         </div>
-        <button class="button" data-directory>${navIcon('list')}К списку участников</button>
+        <button class="button" data-directory>${navIcon('list')}К списку</button>
       </header>
       <div class="map-toolbar">
-        <span>${navIcon('pin')}Местоположение участников показано приблизительно</span>
+        <span>${navIcon('pin')}Метки показывают примерный район</span>
         ${mapIds ? '<button class="link-button" data-map-all>Показать всех</button>' : ''}
       </div>
       <div class="map-frame"><div id="team-map" aria-label="Карта участников команды"></div></div>
@@ -30,14 +30,14 @@ async function renderMap(mapIds = null) {
       : teamSummary(users);
     if (!features.length) {
       frame.innerHTML = `<div class="map-empty">
-        <strong>${users.length ? 'Выбранных участников уже нет на карте' : 'Пока ни одной точки'}</strong>
+        <strong>${users.length ? 'Выбранных участников уже нет на карте' : 'На карте пока никого нет'}</strong>
         <p>${users.length ? 'Вернитесь к списку или покажите всю команду.' : 'Укажите город и страну в профиле, чтобы появиться на карте.'}</p>
         ${users.length ? '' : '<button class="button button-primary" data-map-profile>Открыть профиль</button>'}
       </div>`;
       frame.querySelector('[data-map-profile]')?.addEventListener('click', () => { state.page = 'profile'; render(); });
       return;
     }
-    if (!window.maplibregl) throw new Error('Библиотека карты не загрузилась. Обновите страницу.');
+    if (!window.maplibregl) throw new Error('Обновите страницу, чтобы снова загрузить карту.');
     frame.parentElement.dataset.loading = '';
     const map = new maplibregl.Map({
       container: frame,
@@ -60,7 +60,7 @@ async function renderMap(mapIds = null) {
       if (event.error && !mapErrorNotified && state.map === map) {
         delete frame.parentElement.dataset.loading;
         mapErrorNotified = true;
-        notify('Не удалось загрузить карту. Проверьте подключение к OpenFreeMap.', 'error');
+        notify('Карта не загрузилась. Проверьте подключение к интернету.', 'error');
       }
     });
 
@@ -192,7 +192,7 @@ function bindTeamMap(map) {
       })
       .catch(() => {
         if (state.map === map && state.page === 'map') {
-          notify('Не удалось увеличить кластер участников.', 'error');
+          notify('Не удалось приблизить эту часть карты.', 'error');
         }
       });
   });

@@ -33,17 +33,17 @@ function openTeamMap(ids) {
 
 async function renderHome() {
   const content = app.querySelector('#page-content');
-  content.innerHTML = '<div class="team-message" role="status">Загружаем команду…</div>';
+  content.innerHTML = '<div class="team-message" role="status">Загружаем список…</div>';
   try {
     const { users } = await api('/api/map/users');
     if (!content.isConnected) return;
     if (!users.length) {
       content.innerHTML = `<section class="panel workspace-sheet">
         <header class="workspace-head">
-          <div><h1>География команды</h1><p>На карте пока никого нет</p></div>
+          <div><h1>Коллеги на карте</h1><p>На карте пока никого нет</p></div>
           <button class="button" data-profile>${navIcon('pin')}Добавить город</button>
         </header>
-        <p class="team-message">Укажите город и страну в профиле, чтобы коллеги могли вас найти.</p>
+        <p class="team-message">Чтобы появиться на карте, укажите город и страну в профиле.</p>
       </section>`;
     } else {
       renderDirectory(content, users);
@@ -64,7 +64,7 @@ function renderDirectory(content, users) {
   content.innerHTML = `
     <article class="panel workspace-sheet">
       <header class="workspace-head">
-        <div><h1>География команды</h1><p>${teamSummary(users)}</p></div>
+        <div><h1>Коллеги на карте</h1><p>${teamSummary(users)}</p></div>
         <button class="button" data-results-map>${navIcon('map')}<span>Открыть карту</span></button>
       </header>
       <div class="team-layout">
@@ -82,8 +82,8 @@ function renderDirectory(content, users) {
         </section>
         <aside class="team-aside">
           <section class="my-place">
-            <h2>${me ? escapeHtml(memberPlace(me)) : 'Где вы сейчас?'}</h2>
-            <p>${me ? 'Ваше место на карте команды' : 'Добавьте город в профиль, чтобы коллеги могли найти вас на карте.'}</p>
+            <h2>${me ? escapeHtml(memberPlace(me)) : 'Мой город'}</h2>
+            <p>${me ? 'Город из вашего профиля' : 'Укажите город и страну, чтобы появиться на карте.'}</p>
             <button class="button button-outline" data-profile>${navIcon('pin')} ${me ? 'Изменить город' : 'Добавить город'}</button>
           </section>
           <details class="nearby" ${window.innerWidth > 700 ? 'open' : ''}>
@@ -113,7 +113,7 @@ function renderDirectory(content, users) {
     const sortKey = filters.sort === 'city' ? memberPlace : memberName;
     matches.sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'ru'));
     content.querySelector('.directory-status').textContent = words.length
-      ? `Найдено: ${matches.length} из ${users.length}` : 'Участники на карте';
+      ? `Найдено: ${matches.length} из ${users.length}` : 'Все участники';
     mapButton.disabled = !matches.length;
     mapButton.querySelector('span').textContent = words.length ? `На карте (${matches.length})` : 'Открыть карту';
     mapButton.onclick = () => openTeamMap(words.length ? matches.map(u => u.id) : null);
@@ -171,13 +171,14 @@ function renderNearby(content, users, me, filters) {
     filters.origin = select.value;
     const group = cities.get(select.value);
     if (!group) {
-      list.innerHTML = '<p>Выберите один из городов команды, чтобы найти ближайших коллег.</p>';
+      content.querySelector('.distance-note').textContent = '';
+      list.innerHTML = '<p>Выберите город для расчёта расстояний.</p>';
       return;
     }
     const origins = group.includes(me) ? [me] : group;
     content.querySelector('.distance-note').textContent = group.includes(me)
-      ? 'Примерное расстояние по прямой от вашей точки на карте.'
-      : 'По прямой от ближайшей точки команды в выбранном городе.';
+      ? 'Расстояние по прямой от вашей отметки.'
+      : 'По прямой от ближайшей отметки в выбранном городе.';
     const nearest = users.filter(user => user !== me)
       .map(user => ({ user, km: Math.min(...origins.map(point => distanceKm(point, user))) }))
       .sort((a, b) => a.km - b.km).slice(0, 4);

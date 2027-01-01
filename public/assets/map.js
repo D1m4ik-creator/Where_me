@@ -49,16 +49,28 @@ async function renderMap(mapIds = null) {
     state.map = map;
     // Set the viewport before the first tile requests, especially on slow connections.
     if (features.length > 1) fitTeamMap(map, features);
-    map.once('idle', () => {
+    function hideLoading() {
       if (state.map === map) delete frame.parentElement.dataset.loading;
-    });
+      map.off('render', checkMarkers);
+      map.off('idle', hideLoading);
+    }
+
+    function checkMarkers() {
+      if (state.map !== map) return;
+      // A slow background tile must not keep the loader over visible markers.
+      if (map.queryRenderedFeatures({ layers: ['team-clusters', 'team-points'] }).length) {
+        hideLoading();
+      }
+    }
+
+    map.once('idle', hideLoading);
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 
     let mapErrorNotified = false;
     map.on('error', (event) => {
       if (event.error && !mapErrorNotified && state.map === map) {
-        delete frame.parentElement.dataset.loading;
+        hideLoading();
         mapErrorNotified = true;
         notify('Карта не загрузилась. Проверьте подключение к интернету.', 'error');
       }
@@ -69,6 +81,7 @@ async function renderMap(mapIds = null) {
 
       addTeamLayers(map, features);
       bindTeamMap(map);
+      if ('loading' in frame.parentElement.dataset) map.on('render', checkMarkers);
       if (mapIds && features.length === 1) showMembers(map, features);
     });
   } catch (error) {

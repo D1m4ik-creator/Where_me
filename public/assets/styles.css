@@ -100,7 +100,7 @@ a { color: inherit; text-decoration: none; }
 #team-map { width: 100%; height: 100%; }
 .map-empty { display: flex; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #ffffff 0%, #edf1f3 100%); text-align: center; }
 .map-empty>span { color: #e97586; font-size: 36px; }.map-empty strong { margin-top: 8px; font: 700 15px "Nunito Sans", sans-serif; }.map-empty p { max-width: 310px; color: #90939e; font-size: 10px; line-height: 1.6; }.map-empty .button { margin-top: 8px; }
-.map-popup { display: flex; min-width: 175px; align-items: center; gap: 10px; padding: 2px; }.map-popup-avatar { display: inline-flex; width: 37px; height: 37px; align-items: center; justify-content: center; border-radius: 50%; object-fit: cover; background: #f6e5e8; color: #ba5264; font-weight: 700; }.map-popup-fallback { font-size: 11px; }.map-popup strong,.map-popup small { display: block; }.map-popup strong { font-size: 11px; }.map-popup small { margin-top: 4px; color: #999ca5; font-size: 9px; }
+.map-popup { display: flex; min-width: 175px; align-items: center; gap: 10px; padding: 2px; }.map-popup-avatar { display: inline-flex; width: 37px; height: 37px; align-items: center; justify-content: center; border-radius: 50%; object-fit: cover; flex: none; background: #e2e8d2; color: #48633e; font-weight: 700; }.map-popup-fallback { font-size: 11px; }.map-popup strong,.map-popup small { display: block; }.map-popup strong { font-size: 11px; }.map-popup small { margin-top: 4px; color: #536449; font-size: 9px; }
 .maplibregl-map { font-family: "Nunito Sans", sans-serif; }
 .maplibregl-ctrl-group {
   overflow: hidden;
@@ -731,6 +731,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible {
 .map-toolbar { align-items: center; gap: 12px; }
 .map-toolbar .link-button { min-height: 34px; font-size: 13px; }
 .map-popup strong, .map-popup small { overflow-wrap: anywhere; }
+.map-members { max-height: min(220px, 30vh); overflow-y: auto; }
+.map-popup + .map-popup { border-top: 1px solid #e8dfcb; padding-top: 10px; margin-top: 8px; }
 .map-empty { padding: 18px; }
 .map-empty p { color: #536449; }
 

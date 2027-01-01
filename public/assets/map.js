@@ -1,3 +1,5 @@
+const teamClusterMaxZoom = 14;
+
 async function renderMap(mapIds = null) {
   const content = app.querySelector('#page-content');
   content.innerHTML = `
@@ -54,7 +56,7 @@ async function renderMap(mapIds = null) {
       addTeamLayers(map, features);
       bindTeamMap(map);
       fitTeamMap(map, features);
-      if (mapIds && features.length === 1) showMemberPopup(map, features[0]);
+      if (mapIds && features.length === 1) showMembers(map, features);
     });
   } catch (error) {
     if (!content.isConnected) return;
@@ -93,7 +95,7 @@ function addTeamLayers(map, features) {
     data: { type: 'FeatureCollection', features },
     cluster: true,
     clusterRadius: 54,
-    clusterMaxZoom: 14,
+    clusterMaxZoom: teamClusterMaxZoom,
   });
   map.addLayer({
     id: 'team-clusters',
@@ -164,10 +166,15 @@ function bindTeamMap(map) {
     if (!feature) return;
     const source = map.getSource('team-users');
     source.getClusterExpansionZoom(Number(feature.properties.cluster_id))
-      .then((zoom) => {
-        if (state.map === map && state.page === 'map') {
-          map.easeTo({ center: feature.geometry.coordinates, zoom });
+      .then(async (zoom) => {
+        if (state.map !== map) return;
+        // A cluster may contain multiple people at the same rounded coordinate.
+        if (zoom > teamClusterMaxZoom) {
+          const members = await source.getClusterLeaves(Number(feature.properties.cluster_id), Number(feature.properties.point_count), 0);
+          if (state.map === map) showMembers(map, members);
+          return;
         }
+        map.easeTo({ center: feature.geometry.coordinates, zoom });
       })
       .catch(() => {
         if (state.map === map && state.page === 'map') {
@@ -176,13 +183,21 @@ function bindTeamMap(map) {
       });
   });
   map.on('click', 'team-points', (event) => {
-    const feature = event.features?.[0];
-    if (feature) showMemberPopup(map, feature);
+    if (event.features?.length) showMembers(map, event.features);
   });
 }
 
-function showMemberPopup(map, feature) {
-  const user = feature.properties;
+function showMembers(map, features) {
+  const list = document.createElement('div');
+  list.className = 'map-members';
+  for (const feature of features) list.append(memberPopupRow(feature.properties));
+  new maplibregl.Popup({ closeButton: false, offset: 14, className: 'team-map-popup' })
+    .setLngLat(features[0].geometry.coordinates)
+    .setDOMContent(list)
+    .addTo(map);
+}
+
+function memberPopupRow(user) {
   const popupContent = document.createElement('div');
   popupContent.className = 'map-popup';
   const fallback = document.createElement('span');
@@ -204,10 +219,7 @@ function showMemberPopup(map, feature) {
   } else {
     popupContent.append(fallback, identity);
   }
-  new maplibregl.Popup({ closeButton: false, offset: 14, className: 'team-map-popup' })
-    .setLngLat(feature.geometry.coordinates)
-    .setDOMContent(popupContent)
-    .addTo(map);
+  return popupContent;
 }
 
 function fitTeamMap(map, features) {
@@ -216,6 +228,6 @@ function fitTeamMap(map, features) {
   } else {
     const bounds = new maplibregl.LngLatBounds();
     features.forEach((feature) => bounds.extend(feature.geometry.coordinates));
-    map.fitBounds(bounds, { padding: 48, maxZoom: 5, duration: 0 });
+    map.fitBounds(bounds, { padding: 48, maxZoom: 10, duration: 0 });
   }
 }

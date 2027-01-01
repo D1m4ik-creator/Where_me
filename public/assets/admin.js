@@ -122,7 +122,10 @@ function showUserModal(user = null) {
     if (event.target === event.currentTarget) closeModal();
   });
   dialog.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeModal();
+    if (event.key === 'Escape') {
+      if (CSS.supports('selector(select:open)') && dialog.querySelector('select:open')) return;
+      closeModal();
+    }
     if (event.key !== 'Tab') return;
     const items = dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)');
     const first = items[0], last = items[items.length - 1];

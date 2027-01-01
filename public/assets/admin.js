@@ -44,10 +44,10 @@ function renderAdmin() {
   api('/api/admin/users').then(({ users }) => {
     if (state.page !== 'admin' || !count.isConnected) return;
     function updateUsers() {
-      const terms = adminFilters.search.trim().toLocaleLowerCase('ru').split(/\s+/).filter(Boolean);
+      const terms = searchWords(adminFilters.search);
       const filteredUsers = users.filter((user) => {
-        const searchable = [user.first_name, user.last_name, user.username, user.city, user.country, user.id].filter((value) => value != null).join(' ').toLocaleLowerCase('ru');
-        return (!adminFilters.role || user.role === adminFilters.role) && terms.every((term) => searchable.includes(term));
+        const searchable = [memberName(user, ''), user.username, memberPlace(user), user.id].join(' ');
+        return (!adminFilters.role || user.role === adminFilters.role) && matchesSearch(searchable, terms);
       });
       const filtered = terms.length > 0 || Boolean(adminFilters.role);
       count.textContent = filtered ? `Найдено: ${filteredUsers.length} из ${users.length}` : `Всего участников: ${users.length}`;
@@ -66,10 +66,10 @@ function renderAdmin() {
       }
       content.querySelector('#admin-users').innerHTML = filteredUsers.map((user) => `
         <tr>
-          <td><div class="table-person">${avatar(user, 'avatar-table')}<span><strong>${escapeHtml([user.first_name, user.last_name].filter(Boolean).join(' ') || 'Имя не указано')}</strong><small>№ ${user.id}</small></span></div></td>
+          <td><div class="table-person">${avatar(user, 'avatar-table')}<span><strong>${escapeHtml(memberName(user, 'Имя не указано'))}</strong><small>№ ${user.id}</small></span></div></td>
           <td class="username-cell">${escapeHtml(user.username)}</td>
           <td class="role-cell"><span class="role-badge ${user.role === 'admin' ? 'role-admin' : ''}"><i></i>${user.role === 'admin' ? 'Администратор' : 'Пользователь'}</span></td>
-          <td class="location-cell">${escapeHtml([user.city, user.country].filter(Boolean).join(', ') || '—')}</td>
+          <td class="location-cell">${escapeHtml(memberPlace(user) || '—')}</td>
           <td class="action-cell"><div class="table-actions"><button class="icon-button" title="Изменить" aria-label="Изменить пользователя" data-edit="${user.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-.8L20 7l-4-4L4 15zM13 6l4 4"/></svg></button><button class="icon-button icon-danger" title="Удалить" aria-label="Удалить пользователя" data-delete="${user.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6M10 10v7m4-7v7"/></svg></button></div></td>
         </tr>`).join('');
       content.querySelectorAll('[data-edit]').forEach((button) => button.addEventListener('click', () => showUserModal(users.find((u) => u.id === Number(button.dataset.edit)))));
@@ -142,20 +142,15 @@ function showUserModal(user = null) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form).entries());
-    const role = data.role;
-    delete data.role;
     if (!data.password) delete data.password;
     try {
-      await api(editing ? `/api/admin/users/${user.id}` : '/api/admin/users', {
+      const result = await api(editing ? `/api/admin/users/${user.id}` : '/api/admin/users', {
         method: editing ? 'PATCH' : 'POST',
         body: JSON.stringify(data),
       });
-      if (editing && role !== user.role) {
-        const roleResult = await api(`/api/admin/users/${user.id}/role`, { method: 'PATCH', body: JSON.stringify({ role }) });
-        if (Number(user.id) === Number(state.user.id) && roleResult.role === 'user') {
-          state.user.role = 'user';
-          state.page = 'home';
-        }
+      if (editing && user.id === state.user.id) {
+        state.user = { ...result.user, two_factor_enabled: state.user.two_factor_enabled };
+        if (state.user.role === 'user') state.page = 'home';
       }
       root.innerHTML = '';
       if (state.page === 'admin') renderAdmin();

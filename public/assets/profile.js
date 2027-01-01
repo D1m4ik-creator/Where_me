@@ -1,6 +1,6 @@
 function renderProfile() {
   const user = state.user;
-  const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const fullName = memberName(user, '');
   const role = user.role === 'admin' ? 'Администратор' : 'Участник';
   app.querySelector('#page-content').innerHTML = `
     <article class="panel workspace-sheet">

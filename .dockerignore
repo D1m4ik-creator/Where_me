@@ -5,3 +5,7 @@
 storage/uploads/*
 !storage/uploads/.gitkeep
 README.md
+
+tests/
+HANDOFF.md
+*.docx

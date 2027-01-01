@@ -76,3 +76,24 @@ async function api(url, options = {}) {
   }
   return data;
 }
+
+function normalizeSearch(value) {
+  return String(value || '').trim().toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ');
+}
+
+function searchWords(value) {
+  return normalizeSearch(value).split(/[\s,]+/).filter(Boolean);
+}
+
+function matchesSearch(text, words) {
+  const normalized = normalizeSearch(text);
+  return words.every(word => normalized.includes(word));
+}
+
+function memberName(user, fallback = 'Участник команды') {
+  return [user.first_name, user.last_name].filter(Boolean).join(' ') || fallback;
+}
+
+function memberPlace(user) {
+  return [user.city, user.country].filter(Boolean).join(', ');
+}

@@ -28,8 +28,8 @@ try {
         servePhoto($photoMatch[1]);
     }
 
-    if (preg_match('#\A/api/admin/users/(\d+)(?:/(role))?\z#', $path, $matches)) {
-        adminUserRoute($method, (int) $matches[1], ($matches[2] ?? '') === 'role');
+    if (preg_match('#\A/api/admin/users/(\d+)\z#', $path, $matches)) {
+        adminUserRoute($method, (int) $matches[1]);
     }
 
     match ($method . ' ' . $path) {

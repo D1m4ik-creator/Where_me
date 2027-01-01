@@ -22,12 +22,10 @@ function servePhoto(string $filename): never
 function getCurrentProfile(): never
 {
     $user = requireUser();
-    $count = database()->query('SELECT COUNT(*) FROM profiles WHERE latitude IS NOT NULL AND longitude IS NOT NULL')->fetchColumn();
     $twoFactor = database()->prepare('SELECT 1 FROM user_two_factor WHERE user_id = :id AND enabled_at IS NOT NULL');
     $twoFactor->execute(['id' => $user['id']]);
     jsonResponse([
         'user' => publicUser($user),
-        'map_user_count' => (int) $count,
         'two_factor_enabled' => $twoFactor->fetchColumn() !== false,
     ]);
 }

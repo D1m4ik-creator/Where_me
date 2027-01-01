@@ -42,7 +42,7 @@ function renderAuth(mode = 'login') {
         </div>
       </section>
       <section class="auth-panel">
-        <form class="auth-form" id="auth-form" data-mode="${register ? 'register' : 'login'}">
+        <form class="auth-form" id="auth-form">
           ${authCompass()}
           <h2>${register ? 'Регистрация' : 'Вход'}</h2>
           <label class="field-label" for="auth-username">Логин</label>

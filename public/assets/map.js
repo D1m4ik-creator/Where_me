@@ -47,7 +47,6 @@ async function renderMap(mapIds = null) {
       attributionControl: false,
     });
     state.map = map;
-    // Set the viewport before the first tile requests, especially on slow connections.
     if (features.length > 1) fitTeamMap(map, features);
     function hideLoading() {
       if (state.map === map) delete frame.parentElement.dataset.loading;
@@ -57,7 +56,6 @@ async function renderMap(mapIds = null) {
 
     function checkMarkers() {
       if (state.map !== map) return;
-      // A slow background tile must not keep the loader over visible markers.
       if (map.queryRenderedFeatures({ layers: ['team-clusters', 'team-points'] }).length) {
         hideLoading();
       }
@@ -195,7 +193,6 @@ function bindTeamMap(map) {
     source.getClusterExpansionZoom(Number(feature.properties.cluster_id))
       .then(async (zoom) => {
         if (state.map !== map) return;
-        // A cluster may contain multiple people at the same rounded coordinate.
         if (zoom > teamClusterMaxZoom) {
           const members = await source.getClusterLeaves(Number(feature.properties.cluster_id), Number(feature.properties.point_count), 0);
           if (state.map === map) showMembers(map, members);

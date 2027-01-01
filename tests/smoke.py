@@ -1,4 +1,3 @@
-"""HTTP smoke test. Run only on a fresh isolated database and test server."""
 import base64
 import hashlib
 import hmac
@@ -121,14 +120,21 @@ if "--map-fixture" in sys.argv:
     assert point["id"] == admin_id
     admin.request("/api/profile", "PUT", profile)
     assert user.request("/api/map/users")["users"] == []
-admin.request(f"/api/admin/users/{admin_id}/role", "PATCH", {"role": "user"}, expected=409)
+admin_profile = admin.request('/api/me')['user']
+blocked_edit = {**profile, 'username': 'blocked_admin_change', 'role': 'user'}
+admin.request(f'/api/admin/users/{admin_id}', 'PATCH', blocked_edit, expected=409)
+assert admin.request('/api/me')['user'] == admin_profile
+admin.request(f'/api/admin/users/{admin_id}', 'PATCH', {**blocked_edit, 'role': 'invalid'}, expected=422)
 admin.request(f"/api/admin/users/{admin_id}", "DELETE", expected=409)
 created = admin.request("/api/admin/users", "POST", {"username": "review_extra", "password": "ReviewExtra123!", "first_name": "Another", "last_name": "User"}, expected=201)["user"]
 assert created["first_name"] == "Another"
 target = created["id"]
-admin.request(f"/api/admin/users/{target}", "PATCH", {"username": "review_extra", **profile})
-admin.request(f"/api/admin/users/{target}/role", "PATCH", {"role": "admin"})
-admin.request(f"/api/admin/users/{target}/role", "PATCH", {"role": "user"})
+updated = admin.request(f'/api/admin/users/{target}', 'PATCH', {'username': 'review_extra', **profile, 'role': 'admin'})['user']
+assert updated['first_name'] == profile['first_name'] and updated['role'] == 'admin'
+updated = admin.request(f'/api/admin/users/{target}', 'PATCH', {'username': 'review_extra', **profile, 'role': 'user'})['user']
+assert updated['role'] == 'user'
+extra = Client()
+assert login(extra, 'review_extra', 'ReviewExtra123!')['user']['role'] == 'user'
 admin.request(f"/api/admin/users/{target}", "DELETE")
 admin.request(f"/api/admin/users/{user_id}", "DELETE")
 admin.request(f"/api/admin/users/{user_id}", "DELETE", expected=404)

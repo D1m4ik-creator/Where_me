@@ -1,15 +1,3 @@
-function teamText(value) {
-  return String(value || '').trim().toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ');
-}
-
-function memberName(user) {
-  return [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Участник команды';
-}
-
-function memberPlace(user) {
-  return [user.city, user.country].filter(Boolean).join(', ');
-}
-
 function quantity(n, one, few, many) {
   const end = n % 10;
   if (n % 100 >= 11 && n % 100 <= 14) return `${n} ${many}`;
@@ -17,8 +5,8 @@ function quantity(n, one, few, many) {
 }
 
 function teamSummary(users) {
-  const cities = new Set(users.filter(u => u.city).map(u => teamText(memberPlace(u))));
-  const countries = new Set(users.map(u => teamText(u.country)).filter(Boolean));
+  const cities = new Set(users.filter(u => u.city).map(u => normalizeSearch(memberPlace(u))));
+  const countries = new Set(users.map(u => normalizeSearch(u.country)).filter(Boolean));
   return [
     quantity(users.length, 'участник', 'участника', 'участников'),
     quantity(cities.size, 'город', 'города', 'городов'),
@@ -105,10 +93,9 @@ function renderDirectory(content, users) {
   function updateList() {
     filters.query = search.value;
     filters.sort = sort.value;
-    const words = teamText(filters.query).split(/[\s,]+/).filter(Boolean);
+    const words = searchWords(filters.query);
     const matches = users.filter(user => {
-      const text = teamText(memberName(user) + ' ' + memberPlace(user));
-      return words.every(word => text.includes(word));
+      return matchesSearch(memberName(user) + ' ' + memberPlace(user), words);
     });
     const sortKey = filters.sort === 'city' ? memberPlace : memberName;
     matches.sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'ru'));
@@ -141,7 +128,6 @@ function renderDirectory(content, users) {
   renderNearby(content, users, me, filters);
 }
 
-// Haversine distance between the same rounded points that appear on the map.
 function distanceKm(from, to) {
   const rad = Math.PI / 180;
   const deltaLat = (to.latitude - from.latitude) * rad;
@@ -157,7 +143,7 @@ function renderNearby(content, users, me, filters) {
   const list = content.querySelector('.nearby-list');
   const cities = new Map();
   for (const user of users) {
-    const key = teamText(memberPlace(user));
+    const key = normalizeSearch(memberPlace(user));
     if (!cities.has(key)) cities.set(key, []);
     cities.get(key).push(user);
   }
@@ -166,7 +152,7 @@ function renderNearby(content, users, me, filters) {
     const group = cities.get(key);
     select.add(new Option(memberPlace(group[0]) + (group.includes(me) ? ' (вы)' : ''), key));
   }
-  select.value = cities.has(filters.origin) ? filters.origin : teamText(me && memberPlace(me));
+  select.value = cities.has(filters.origin) ? filters.origin : normalizeSearch(me && memberPlace(me));
   function updateNearby() {
     filters.origin = select.value;
     const group = cities.get(select.value);

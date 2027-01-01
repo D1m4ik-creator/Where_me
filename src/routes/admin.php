@@ -5,7 +5,7 @@ function listAdminUsers(): never
 {
     requireAdmin();
     $rows = database()->query(
-        'SELECT u.id, u.username, u.role, u.created_at, p.first_name, p.last_name,
+        'SELECT u.id, u.username, u.role, p.first_name, p.last_name,
                 p.photo_path, p.country, p.city, p.street, p.latitude, p.longitude
          FROM users u JOIN profiles p ON p.user_id = u.id ORDER BY u.created_at DESC'
     )->fetchAll();
@@ -24,49 +24,16 @@ function createAdminUser(): never
     jsonResponse(['user' => publicUser(userById($id)), 'message' => 'Пользователь создан.'], 201);
 }
 
-function adminUserRoute(string $method, int $targetId, bool $isRoleRoute): never
+function adminUserRoute(string $method, int $targetId): never
 {
     $admin = requireAdmin();
-    if ($isRoleRoute && $method === 'PATCH') {
-        changeAdminRole($targetId);
-    }
-    if ($isRoleRoute || !in_array($method, ['PATCH', 'DELETE'], true)) {
-        jsonResponse(['error' => 'Метод не поддерживается.'], 405);
+    if ($method === 'PATCH') {
+        editAdminUser($targetId);
     }
     if ($method === 'DELETE') {
         deleteAdminUser($targetId, (int) $admin['id']);
     }
-    editAdminUser($targetId);
-}
-
-function changeAdminRole(int $targetId): never
-{
-    $data = requestData();
-    $role = $data['role'] ?? null;
-    if (!in_array($role, ['user', 'admin'], true)) {
-        jsonResponse(['error' => 'Выберите допустимую роль.'], 422);
-    }
-    $pdo = database();
-    $pdo->beginTransaction();
-    $pdo->exec('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE');
-    $target = $pdo->prepare('SELECT role FROM users WHERE id = :id');
-    $target->execute(['id' => $targetId]);
-    $targetRole = $target->fetchColumn();
-    if ($targetRole === false) {
-        $pdo->rollBack();
-        jsonResponse(['error' => 'Пользователь не найден.'], 404);
-    }
-    if ($targetRole === 'admin' && $role === 'user') {
-        $admins = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
-        if ($admins <= 1) {
-            $pdo->rollBack();
-            jsonResponse(['error' => 'Нельзя снять роль у последнего администратора.'], 409);
-        }
-    }
-    $pdo->prepare('UPDATE users SET role = :role, updated_at = CURRENT_TIMESTAMP WHERE id = :id')
-        ->execute(['role' => $role, 'id' => $targetId]);
-    $pdo->commit();
-    jsonResponse(['message' => 'Роль изменена.', 'role' => $role]);
+    jsonResponse(['error' => 'Метод не поддерживается.'], 405);
 }
 
 function deleteAdminUser(int $targetId, int $adminId): never
@@ -101,13 +68,11 @@ function editAdminUser(int $targetId): never
     $data = requestData();
     $username = requireUsername($data['username'] ?? null);
     $fields = profileFields($data);
-    $pdo = database();
-    $existingProfile = $pdo->prepare(
-        'SELECT p.country, p.city, p.street, p.latitude, p.longitude
-         FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.id = :id'
-    );
-    $existingProfile->execute(['id' => $targetId]);
-    $oldProfile = $existingProfile->fetch();
+    $role = $data['role'] ?? null;
+    if (array_key_exists('role', $data) && !in_array($role, ['user', 'admin'], true)) {
+        jsonResponse(['error' => 'Выберите допустимую роль.'], 422);
+    }
+    $oldProfile = userById($targetId);
     if (!$oldProfile) {
         jsonResponse(['error' => 'Пользователь не найден.'], 404);
     }
@@ -116,31 +81,37 @@ function editAdminUser(int $targetId): never
     if (isset($data['password']) && $data['password'] !== '') {
         $passwordHash = password_hash(validatePassword($data['password']), PASSWORD_DEFAULT);
     }
+
+    $pdo = database();
     $pdo->beginTransaction();
     try {
-        if ($passwordHash === null) {
-            $updateUser = $pdo->prepare('UPDATE users SET username = :username, updated_at = CURRENT_TIMESTAMP WHERE id = :id');
-            $updateUser->execute(['username' => $username, 'id' => $targetId]);
-        } else {
-            $updateUser = $pdo->prepare(
-                'UPDATE users SET username = :username, password_hash = :password,
-                 updated_at = CURRENT_TIMESTAMP WHERE id = :id'
-            );
-            $updateUser->execute(['username' => $username, 'password' => $passwordHash, 'id' => $targetId]);
+        $pdo->exec('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE');
+        $target = $pdo->prepare('SELECT role FROM users WHERE id = :id');
+        $target->execute(['id' => $targetId]);
+        $currentRole = $target->fetchColumn();
+        if ($currentRole === false) {
+            $pdo->rollBack();
+            jsonResponse(['error' => 'Пользователь не найден.'], 404);
         }
-        if ($updateUser->rowCount() === 0) {
-            $exists = $pdo->prepare('SELECT 1 FROM users WHERE id = :id');
-            $exists->execute(['id' => $targetId]);
-            if (!$exists->fetchColumn()) {
-                $pdo->rollBack();
-                jsonResponse(['error' => 'Пользователь не найден.'], 404);
-            }
+        $role = $role ?? $currentRole;
+        if ($currentRole === 'admin' && $role === 'user'
+            && (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn() <= 1) {
+            $pdo->rollBack();
+            jsonResponse(['error' => 'Нельзя снять роль у последнего администратора.'], 409);
         }
+        $update = $pdo->prepare(
+            'UPDATE users SET username = :username, role = :role,
+             password_hash = COALESCE(:password, password_hash), updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id'
+        );
+        $update->execute(['username' => $username, 'role' => $role, 'password' => $passwordHash, 'id' => $targetId]);
         writeProfile($pdo, $targetId, $fields);
         $pdo->commit();
-    } catch (PDOException $exception) {
-        $pdo->rollBack();
-        if ($exception->getCode() === '23505') {
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        if ($exception instanceof PDOException && $exception->getCode() === '23505') {
             jsonResponse(['error' => 'Этот логин уже занят. Выберите другой.'], 409);
         }
         throw $exception;

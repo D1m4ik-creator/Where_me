@@ -32,7 +32,6 @@ try:
     env.update(DATABASE_DSN=f'pgsql:host=127.0.0.1;port={port};dbname=review',DATABASE_USER='review',DATABASE_PASSWORD=password,APP_KEY=secrets.token_hex(32),INITIAL_ADMIN_USERNAME='review_admin',INITIAL_ADMIN_PASSWORD='ReviewAdmin123!')
     call(php+['bin/migrate.php'],env=env)
     call(php+['bin/ensure-admin.php'],env=env)
-    # Seed only the temporary database; the directory test must not call a geocoder.
     seed = """
         UPDATE profiles SET first_name = 'Test', last_name = 'Point',
             country = 'Russia', city = 'Kazan', street = 'Private Street',

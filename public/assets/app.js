@@ -32,7 +32,6 @@ function renderShell() {
           ${state.user.role === 'admin' ? navItem('admin', 'Пользователи') : ''}
         </nav>
         <div class="sidebar-bottom">
-          <div class="privacy-note"><span class="privacy-icon">${navIcon("shield")}</span><div><strong>Ваши данные под защитой</strong><small>На карте виден только примерный район.</small></div></div>
           <div class="sidebar-user">${avatar(state.user)}<span class="user-label"><strong>${escapeHtml(state.user.first_name || state.user.username)}</strong><small>${state.user.role === 'admin' ? 'Администратор' : 'Участник команды'}</small></span><button class="icon-button logout-button" title="Выйти" aria-label="Выйти">${navIcon('logout')}</button></div>
         </div>
       </aside>

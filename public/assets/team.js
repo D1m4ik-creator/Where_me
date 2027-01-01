@@ -87,7 +87,7 @@ function renderDirectory(content, users) {
           <label for="origin">Откуда считать расстояние</label>
           <select class="text-input" id="origin"></select>
           <div class="nearby-list" aria-live="polite"></div>
-          <p>Примерное расстояние по прямой между точками на карте.</p>
+          <p class="distance-note"></p>
         </details>
       </aside>
     </div>`;
@@ -153,28 +153,33 @@ function renderNearby(content, users, me, filters) {
   const cities = new Map();
   for (const user of users) {
     const key = teamText(memberPlace(user));
-    if (!cities.has(key) || user === me) cities.set(key, user);
+    if (!cities.has(key)) cities.set(key, []);
+    cities.get(key).push(user);
   }
   select.add(new Option('Выберите город', ''));
   for (const key of [...cities.keys()].sort((a, b) => a.localeCompare(b, 'ru'))) {
-    const user = cities.get(key);
-    select.add(new Option(memberPlace(user) + (user === me ? ' (вы)' : ''), key));
+    const group = cities.get(key);
+    select.add(new Option(memberPlace(group[0]) + (group.includes(me) ? ' (вы)' : ''), key));
   }
   select.value = cities.has(filters.origin) ? filters.origin : teamText(me && memberPlace(me));
   function updateNearby() {
     filters.origin = select.value;
-    const origin = cities.get(select.value);
-    if (!origin) {
+    const group = cities.get(select.value);
+    if (!group) {
       list.innerHTML = '<p>Выберите один из городов команды, чтобы найти ближайших коллег.</p>';
       return;
     }
+    const origins = group.includes(me) ? [me] : group;
+    content.querySelector('.distance-note').textContent = group.includes(me)
+      ? 'Примерное расстояние по прямой от вашей точки на карте.'
+      : 'По прямой от ближайшей точки команды в выбранном городе.';
     const nearest = users.filter(user => user !== me)
-      .map(user => ({ user, km: distanceKm(origin, user) }))
+      .map(user => ({ user, km: Math.min(...origins.map(point => distanceKm(point, user))) }))
       .sort((a, b) => a.km - b.km).slice(0, 4);
     list.innerHTML = nearest.map(({ user, km }) => `
       <button class="neighbor" data-member="${user.id}">
         <span><strong>${escapeHtml(memberName(user))}</strong><small>${escapeHtml(user.city)}</small></span>
-        <span>${teamText(memberPlace(user)) === select.value ? 'В городе' : `≈ ${km.toLocaleString('ru')} км`}</span>
+        <span>${km === 0 ? 'Рядом' : `≈ ${km.toLocaleString('ru')} км`}</span>
       </button>`).join('') || '<p>На карте пока только вы.</p>';
   }
   select.onchange = updateNearby;

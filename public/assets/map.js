@@ -3,15 +3,20 @@ const teamClusterMaxZoom = 14;
 async function renderMap(mapIds = null) {
   const content = app.querySelector('#page-content');
   content.innerHTML = `
-    <div class="page-heading">
-      <div><h1>Карта команды</h1><p>Местоположение участников показано приблизительно.</p></div>
-      <button class="button button-outline" data-directory>К списку участников</button>
-    </div>
-    <div class="map-toolbar">
-      <span class="map-count" id="map-count" role="status">Загружаем участников…</span>
-      ${mapIds ? '<button class="link-button" data-map-all>Показать всех</button>' : ''}
-    </div>
-    <div class="map-frame"><div id="team-map" aria-label="Карта участников команды"></div></div>`;
+    <section class="panel workspace-sheet">
+      <header class="workspace-head">
+        <div>
+          <h1>Карта команды</h1>
+          <p id="map-count" role="status">Загружаем участников…</p>
+        </div>
+        <button class="button" data-directory>${navIcon('list')}К списку участников</button>
+      </header>
+      <div class="map-toolbar">
+        <span>${navIcon('pin')}Местоположение участников показано приблизительно</span>
+        ${mapIds ? '<button class="link-button" data-map-all>Показать всех</button>' : ''}
+      </div>
+      <div class="map-frame"><div id="team-map" aria-label="Карта участников команды"></div></div>
+    </section>`;
   content.querySelector('[data-directory]').onclick = () => { state.page = 'home'; render(); };
   content.querySelector('[data-map-all]')?.addEventListener('click', () => render());
   const frame = content.querySelector('#team-map');
@@ -20,7 +25,9 @@ async function renderMap(mapIds = null) {
     const { users } = await api('/api/map/users');
     if (!content.isConnected) return;
     const features = mapFeatures(mapIds ? users.filter(user => mapIds.has(user.id)) : users);
-    count.textContent = `На карте: ${features.length} из ${users.length}`;
+    count.textContent = mapIds
+      ? `На карте: ${features.length} из ${users.length}`
+      : teamSummary(users);
     if (!features.length) {
       frame.innerHTML = `<div class="map-empty">
         <strong>${users.length ? 'Выбранных участников уже нет на карте' : 'Пока ни одной точки'}</strong>
@@ -31,6 +38,7 @@ async function renderMap(mapIds = null) {
       return;
     }
     if (!window.maplibregl) throw new Error('Библиотека карты не загрузилась. Обновите страницу.');
+    frame.parentElement.dataset.loading = '';
     const map = new maplibregl.Map({
       container: frame,
       style: 'https://tiles.openfreemap.org/styles/positron',
@@ -45,6 +53,7 @@ async function renderMap(mapIds = null) {
     let mapErrorNotified = false;
     map.on('error', (event) => {
       if (event.error && !mapErrorNotified && state.map === map) {
+        delete frame.parentElement.dataset.loading;
         mapErrorNotified = true;
         notify('Не удалось загрузить карту. Проверьте подключение к OpenFreeMap.', 'error');
       }
@@ -53,6 +62,7 @@ async function renderMap(mapIds = null) {
     map.on('load', () => {
       if (state.map !== map || state.page !== 'map') return;
 
+      delete frame.parentElement.dataset.loading;
       addTeamLayers(map, features);
       bindTeamMap(map);
       fitTeamMap(map, features);
@@ -60,6 +70,7 @@ async function renderMap(mapIds = null) {
     });
   } catch (error) {
     if (!content.isConnected) return;
+    delete frame.parentElement.dataset.loading;
     count.textContent = 'Карта недоступна';
     frame.innerHTML = `<div class="map-empty"><strong>Не удалось открыть карту</strong>
       <p>${escapeHtml(error.message)}</p><button class="button button-outline">Повторить</button></div>`;

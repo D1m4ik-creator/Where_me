@@ -38,10 +38,13 @@ async function renderHome() {
     const { users } = await api('/api/map/users');
     if (!content.isConnected) return;
     if (!users.length) {
-      content.innerHTML = `<section class="panel team-message">
-        <h1>На карте пока никого нет</h1>
-        <p>Укажите город и страну в профиле, чтобы коллеги могли вас найти.</p>
-        <button class="button button-primary" data-profile>Добавить город</button></section>`;
+      content.innerHTML = `<section class="panel workspace-sheet">
+        <header class="workspace-head">
+          <div><h1>География команды</h1><p>На карте пока никого нет</p></div>
+          <button class="button" data-profile>${navIcon('pin')}Добавить город</button>
+        </header>
+        <p class="team-message">Укажите город и страну в профиле, чтобы коллеги могли вас найти.</p>
+      </section>`;
     } else {
       renderDirectory(content, users);
     }
@@ -59,38 +62,40 @@ function renderDirectory(content, users) {
   const me = users.find(user => user.id === state.user.id);
   const filters = state.directory ??= { query: '', origin: '', sort: 'name' };
   content.innerHTML = `
-    <header class="team-heading">
-      <div><h1>География команды</h1><p>${teamSummary(users)}</p></div>
-      <button class="button button-primary" data-results-map>${navIcon('map')}<span>Открыть карту</span></button>
-    </header>
-    <div class="team-layout">
-      <section class="panel directory">
-        <div class="directory-tools">
-          <label class="team-search">${navIcon('search')}
-            <input type="search" class="text-input" placeholder="Имя, город или страна" aria-label="Поиск по имени, городу или стране" value="${escapeHtml(filters.query)}">
-          </label>
-          <select class="text-input" aria-label="Сортировка участников">
-            <option value="name">По имени</option><option value="city">По городу</option>
-          </select>
-        </div>
-        <div class="directory-status" role="status"></div>
-        <div class="directory-list"></div>
-      </section>
-      <aside class="team-aside">
-        <section class="my-place">
-          <h2>${me ? escapeHtml(memberPlace(me)) : 'Где вы сейчас?'}</h2>
-          <p>${me ? 'Ваше место на карте команды' : 'Добавьте город в профиль, чтобы коллеги могли найти вас на карте.'}</p>
-          <button class="button" data-profile>${navIcon('pin')} ${me ? 'Изменить город' : 'Добавить город'}</button>
+    <article class="panel workspace-sheet">
+      <header class="workspace-head">
+        <div><h1>География команды</h1><p>${teamSummary(users)}</p></div>
+        <button class="button" data-results-map>${navIcon('map')}<span>Открыть карту</span></button>
+      </header>
+      <div class="team-layout">
+        <section class="directory">
+          <div class="directory-tools">
+            <label class="team-search">${navIcon('search')}
+              <input type="search" class="text-input" placeholder="Имя, город или страна" aria-label="Поиск по имени, городу или стране" value="${escapeHtml(filters.query)}">
+            </label>
+            <select class="text-input" aria-label="Сортировка участников">
+              <option value="name">По имени</option><option value="city">По городу</option>
+            </select>
+          </div>
+          <div class="directory-status" role="status"></div>
+          <div class="directory-list"></div>
         </section>
-        <details class="panel nearby" ${window.innerWidth > 700 ? 'open' : ''}>
-          <summary>Кто ближе ${navIcon('arrow')}</summary>
-          <label for="origin">Откуда считать расстояние</label>
-          <select class="text-input" id="origin"></select>
-          <div class="nearby-list" aria-live="polite"></div>
-          <p class="distance-note"></p>
-        </details>
-      </aside>
-    </div>`;
+        <aside class="team-aside">
+          <section class="my-place">
+            <h2>${me ? escapeHtml(memberPlace(me)) : 'Где вы сейчас?'}</h2>
+            <p>${me ? 'Ваше место на карте команды' : 'Добавьте город в профиль, чтобы коллеги могли найти вас на карте.'}</p>
+            <button class="button button-outline" data-profile>${navIcon('pin')} ${me ? 'Изменить город' : 'Добавить город'}</button>
+          </section>
+          <details class="nearby" ${window.innerWidth > 700 ? 'open' : ''}>
+            <summary>Кто ближе ${navIcon('arrow')}</summary>
+            <label for="origin">Откуда считать расстояние</label>
+            <select class="text-input" id="origin"></select>
+            <div class="nearby-list" aria-live="polite"></div>
+            <p class="distance-note"></p>
+          </details>
+        </aside>
+      </div>
+    </article>`;
   const search = content.querySelector('input[type="search"]');
   const sort = content.querySelector('.directory-tools select');
   const list = content.querySelector('.directory-list');

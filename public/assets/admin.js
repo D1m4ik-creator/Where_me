@@ -1,9 +1,42 @@
 function renderAdmin() {
   const adminFilters = state.adminFilters ??= { search: '', role: '' };
   const content = app.querySelector('#page-content');
-  content.innerHTML = `<div class="page-heading"><div><span class="eyebrow">УПРАВЛЕНИЕ ДОСТУПОМ</span><h1>Пользователи</h1><p>Управляйте участниками и ролями сообщества.</p></div><button class="button button-primary" data-add-user>＋ Добавить пользователя</button></div><section class="panel admin-panel"><div class="admin-toolbar"><div><h2>Все участники</h2><p id="admin-count" role="status" aria-live="polite">Загрузка списка…</p></div><div class="admin-filters"><label class="admin-search"><span class="visually-hidden">Поиск по имени, логину или месту</span>${navIcon('search')}<input class="text-input" id="admin-search" type="search" placeholder="Имя, логин или место" value="${escapeHtml(adminFilters.search)}" disabled></label><label class="admin-role-filter"><span class="visually-hidden">Фильтр по роли</span><select class="text-input" id="admin-role" disabled><option value="">Все роли</option><option value="admin" ${adminFilters.role === 'admin' ? 'selected' : ''}>Администраторы</option><option value="user" ${adminFilters.role === 'user' ? 'selected' : ''}>Пользователи</option></select></label></div></div><div class="table-wrap" data-admin-table><table class="user-table"><thead><tr><th scope="col">ПОЛЬЗОВАТЕЛЬ</th><th scope="col">ЛОГИН</th><th scope="col">РОЛЬ</th><th scope="col">МЕСТОПОЛОЖЕНИЕ</th><th scope="col"></th></tr></thead><tbody id="admin-users"></tbody></table></div><div class="admin-empty" data-admin-empty hidden></div></section><div id="modal-root"></div>`;
+  content.innerHTML = `
+    <section class="panel workspace-sheet admin-panel">
+      <header class="workspace-head">
+        <div>
+          <h1>Пользователи</h1>
+          <p id="admin-count" role="status">Загружаем список…</p>
+        </div>
+        <button class="button" data-add-user>${navIcon('add')}Добавить пользователя</button>
+      </header>
+      <div class="directory-tools">
+        <label class="team-search">
+          ${navIcon('search')}
+          <input class="text-input" id="admin-search" type="search" aria-label="Поиск по имени, логину или месту"
+            placeholder="Имя, логин или место" value="${escapeHtml(adminFilters.search)}" disabled>
+        </label>
+        <select class="text-input" id="admin-role" aria-label="Фильтр по роли" disabled>
+          <option value="">Все роли</option>
+          <option value="admin">Администраторы</option>
+          <option value="user">Пользователи</option>
+        </select>
+      </div>
+      <div class="table-wrap" data-admin-table>
+        <table class="user-table">
+          <thead><tr>
+            <th scope="col">Участник</th><th scope="col">Логин</th><th scope="col">Роль</th>
+            <th scope="col">Местоположение</th><th scope="col" aria-label="Действия"></th>
+          </tr></thead>
+          <tbody id="admin-users"></tbody>
+        </table>
+      </div>
+      <div class="admin-empty" data-admin-empty hidden></div>
+    </section>
+    <div id="modal-root"></div>`;
   const search = content.querySelector('#admin-search');
   const role = content.querySelector('#admin-role');
+  role.value = adminFilters.role;
   const count = content.querySelector('#admin-count');
   const table = content.querySelector('[data-admin-table]');
   const empty = content.querySelector('[data-admin-empty]');
@@ -33,7 +66,7 @@ function renderAdmin() {
       }
       content.querySelector('#admin-users').innerHTML = filteredUsers.map((user) => `
         <tr>
-          <td><div class="table-person">${avatar(user, 'avatar-table')}<span><strong>${escapeHtml(`${user.first_name} ${user.last_name}`.trim() || 'Профиль не заполнен')}</strong><small>№ ${user.id}</small></span></div></td>
+          <td><div class="table-person">${avatar(user, 'avatar-table')}<span><strong>${escapeHtml([user.first_name, user.last_name].filter(Boolean).join(' ') || 'Профиль не заполнен')}</strong><small>№ ${user.id}</small></span></div></td>
           <td class="username-cell">${escapeHtml(user.username)}</td>
           <td class="role-cell"><span class="role-badge ${user.role === 'admin' ? 'role-admin' : ''}"><i></i>${user.role === 'admin' ? 'Администратор' : 'Пользователь'}</span></td>
           <td class="location-cell">${escapeHtml([user.city, user.country].filter(Boolean).join(', ') || '—')}</td>

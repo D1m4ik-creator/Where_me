@@ -3,8 +3,8 @@ function renderProfile() {
   const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
   const role = user.role === 'admin' ? 'Администратор' : 'Участник';
   app.querySelector('#page-content').innerHTML = `
-    <article class="panel profile-sheet">
-      <header class="profile-identity">
+    <article class="panel workspace-sheet">
+      <header class="workspace-head profile-identity">
         ${avatar(user, 'avatar-large')}
         <div class="profile-name">
           <h1>${escapeHtml(fullName || user.username)}</h1>

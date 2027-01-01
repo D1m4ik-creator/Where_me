@@ -42,11 +42,16 @@ async function renderMap(mapIds = null) {
     const map = new maplibregl.Map({
       container: frame,
       style: 'https://tiles.openfreemap.org/styles/positron',
-      center: [12, 25],
-      zoom: 2,
+      center: features[0].geometry.coordinates,
+      zoom: features.length === 1 ? 9 : 2,
       attributionControl: false,
     });
     state.map = map;
+    // Set the viewport before the first tile requests, especially on slow connections.
+    if (features.length > 1) fitTeamMap(map, features);
+    map.once('idle', () => {
+      if (state.map === map) delete frame.parentElement.dataset.loading;
+    });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 
@@ -62,10 +67,8 @@ async function renderMap(mapIds = null) {
     map.on('load', () => {
       if (state.map !== map || state.page !== 'map') return;
 
-      delete frame.parentElement.dataset.loading;
       addTeamLayers(map, features);
       bindTeamMap(map);
-      fitTeamMap(map, features);
       if (mapIds && features.length === 1) showMembers(map, features);
     });
   } catch (error) {
@@ -234,11 +237,7 @@ function memberPopupRow(user) {
 }
 
 function fitTeamMap(map, features) {
-  if (features.length === 1) {
-    map.jumpTo({ center: features[0].geometry.coordinates, zoom: 9 });
-  } else {
-    const bounds = new maplibregl.LngLatBounds();
-    features.forEach((feature) => bounds.extend(feature.geometry.coordinates));
-    map.fitBounds(bounds, { padding: 48, maxZoom: 10, duration: 0 });
-  }
+  const bounds = new maplibregl.LngLatBounds();
+  features.forEach(feature => bounds.extend(feature.geometry.coordinates));
+  map.fitBounds(bounds, { padding: 48, maxZoom: 10, duration: 0 });
 }

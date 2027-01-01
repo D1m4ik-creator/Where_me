@@ -1,6 +1,6 @@
-function authKicker(label) {
+function authCompass() {
   return `
-    <div class="auth-kicker">
+    <div class="auth-compass">
       <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" aria-hidden="true">
         <circle cx="24" cy="24" r="20"/>
         <circle cx="24" cy="24" r="16" stroke-dasharray="1 3.19"/>
@@ -9,7 +9,6 @@ function authKicker(label) {
         <path d="m32 10-4 18-8-8Z" fill="currentColor"/>
         <circle cx="24" cy="24" r="2" fill="#fff9ed"/>
       </svg>
-      <span class="eyebrow">${label}</span>
     </div>`;
 }
 
@@ -38,17 +37,14 @@ function renderAuth(mode = 'login') {
         </svg>
         <div class="brand-lockup"><span class="brand-mark">г</span><span>Где мы</span></div>
         <div class="auth-pitch">
-          <span class="eyebrow">ЛЮДИ · МЕСТА · СВЯЗЬ</span>
-          <h1>Одна команда.<br><span>Весь мир.</span></h1>
-          <p>Узнайте, где находятся ваши коллеги, и почувствуйте, насколько мы рядом.</p>
+          <h1>Карта<br><span>команды</span></h1>
+          <p>Ищите коллег по имени, городу или стране.</p>
         </div>
-        <div class="auth-footnote">Карта доступна только участникам сообщества.</div>
       </section>
       <section class="auth-panel">
         <form class="auth-form" id="auth-form" data-mode="${register ? 'register' : 'login'}">
-          ${authKicker(register ? 'ПРИСОЕДИНИТЬСЯ' : 'С ВОЗВРАЩЕНИЕМ')}
-          <h2>${register ? 'Создать аккаунт' : 'Войти в аккаунт'}</h2>
-          <p class="form-lead">${register ? 'Это займёт всего минуту.' : 'Введите данные своей учётной записи.'}</p>
+          ${authCompass()}
+          <h2>${register ? 'Регистрация' : 'Вход'}</h2>
           <label class="field-label" for="auth-username">Логин</label>
           <div class="auth-field">
             ${navIcon('profile')}
@@ -57,11 +53,11 @@ function renderAuth(mode = 'login') {
           <label class="field-label" for="auth-password">Пароль</label>
           <div class="auth-field">${navIcon('lock')}${passwordField('auth-password', 'password', register ? 'new-password' : 'current-password')}</div>
           ${register ? `<span class="password-hint" id="password-hint"><span class="hint-check">✓</span> Не менее 7 символов</span>
-            <label class="field-label" for="auth-confirm">Подтвердите пароль</label>
+            <label class="field-label" for="auth-confirm">Повторите пароль</label>
             <div class="auth-field">${navIcon('lock')}${passwordField('auth-confirm', 'password_confirmation', 'new-password')}</div>
             <span class="password-hint" id="confirm-hint"></span>` : ''}
           <button class="button button-primary button-wide" id="auth-submit" type="submit">${register ? 'Создать аккаунт' : 'Войти'} ${navIcon('arrow')}</button>
-          <p class="auth-switch">${register ? 'Уже есть аккаунт?' : 'Впервые здесь?'}
+          <p class="auth-switch">${register ? 'Уже есть аккаунт?' : 'Нет аккаунта?'}
             <button type="button" class="link-button" data-auth-mode="${register ? 'login' : 'register'}">${register ? 'Войти' : 'Создать аккаунт'}</button>
           </p>
         </form>
@@ -141,12 +137,12 @@ function renderTwoFactorChallenge() {
   const panel = app.querySelector('.auth-panel');
   panel.innerHTML = `
     <form class="auth-form" id="two-factor-login-form">
-      ${authKicker('ДОПОЛНИТЕЛЬНАЯ ЗАЩИТА')}
+      ${authCompass()}
       <h2>Подтвердите вход</h2>
-      <p class="form-lead">Введите код из приложения Authenticator или один из резервных кодов.</p>
+      <p class="form-lead">Введите код из приложения или резервный код.</p>
       <label class="field-label" for="two-factor-login-code">Код подтверждения</label>
       <input class="text-input" id="two-factor-login-code" name="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="19" required>
-      <button class="button button-primary button-wide" type="submit">Подтвердить вход ${navIcon('arrow')}</button>
+      <button class="button button-primary button-wide" type="submit">Войти ${navIcon('arrow')}</button>
       <p class="auth-switch"><button type="button" class="link-button" data-two-factor-cancel>Вернуться ко входу</button></p>
     </form>`;
 

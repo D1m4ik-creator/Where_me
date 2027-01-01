@@ -27,7 +27,6 @@ function renderShell() {
     <div class="app-shell">
       <aside class="sidebar">
         <a class="brand-lockup" href="#" data-page="home"><span class="brand-mark">г</span><span>Где мы</span></a>
-        <div class="sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
         <nav class="main-nav" aria-label="Основная навигация">
           ${navItem('home', 'Главная')}
           ${navItem('map', 'Карта')}
@@ -35,7 +34,7 @@ function renderShell() {
           ${state.user.role === 'admin' ? navItem('admin', 'Пользователи') : ''}
         </nav>
         <div class="sidebar-bottom">
-          <div class="sidebar-user">${avatar(state.user)}<span class="user-label"><strong>${escapeHtml(state.user.first_name || state.user.username)}</strong><small>${state.user.role === 'admin' ? 'Администратор' : 'Участник команды'}</small></span><button class="icon-button logout-button" title="Выйти" aria-label="Выйти">${navIcon('logout')}</button></div>
+          <div class="sidebar-user">${avatar(state.user)}<span class="user-label"><strong>${escapeHtml(state.user.first_name || state.user.username)}</strong><small>${state.user.role === 'admin' ? 'Администратор' : 'Участник'}</small></span><button class="icon-button logout-button" title="Выйти" aria-label="Выйти">${navIcon('logout')}</button></div>
         </div>
       </aside>
       <main class="main-content">

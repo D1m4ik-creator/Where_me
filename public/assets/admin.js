@@ -54,7 +54,7 @@ function renderAdmin() {
       table.hidden = filteredUsers.length === 0;
       empty.hidden = filteredUsers.length > 0;
       if (!filteredUsers.length) {
-        empty.innerHTML = users.length ? '<h3>Никого не нашли</h3><p>Попробуйте другое имя, логин или роль.</p><button class="button button-outline" data-reset-filters>Сбросить фильтры</button>' : '<h3>Пока нет участников</h3><p>Добавьте первого пользователя с помощью кнопки выше.</p>';
+        empty.innerHTML = users.length ? '<h3>Никого не нашли</h3><p>Попробуйте другое имя, логин или роль.</p><button class="button button-outline" data-reset-filters>Сбросить фильтры</button>' : '<h3>Пока нет участников</h3>';
         empty.querySelector('[data-reset-filters]')?.addEventListener('click', () => {
           adminFilters.search = '';
           adminFilters.role = '';
@@ -66,7 +66,7 @@ function renderAdmin() {
       }
       content.querySelector('#admin-users').innerHTML = filteredUsers.map((user) => `
         <tr>
-          <td><div class="table-person">${avatar(user, 'avatar-table')}<span><strong>${escapeHtml([user.first_name, user.last_name].filter(Boolean).join(' ') || 'Профиль не заполнен')}</strong><small>№ ${user.id}</small></span></div></td>
+          <td><div class="table-person">${avatar(user, 'avatar-table')}<span><strong>${escapeHtml([user.first_name, user.last_name].filter(Boolean).join(' ') || 'Имя не указано')}</strong><small>№ ${user.id}</small></span></div></td>
           <td class="username-cell">${escapeHtml(user.username)}</td>
           <td class="role-cell"><span class="role-badge ${user.role === 'admin' ? 'role-admin' : ''}"><i></i>${user.role === 'admin' ? 'Администратор' : 'Пользователь'}</span></td>
           <td class="location-cell">${escapeHtml([user.city, user.country].filter(Boolean).join(', ') || '—')}</td>
@@ -99,12 +99,12 @@ function renderAdmin() {
 function showUserModal(user = null) {
   const root = app.querySelector('#modal-root');
   const editing = Boolean(user);
-  root.innerHTML = `<div class="modal-backdrop"><section class="user-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="icon-button modal-close" aria-label="Закрыть">×</button><span class="eyebrow">${editing ? 'АККАУНТ' : 'НОВЫЙ УЧАСТНИК'}</span><h2 id="modal-title">${editing ? 'Редактировать пользователя' : 'Добавить пользователя'}</h2>
+  root.innerHTML = `<div class="modal-backdrop"><section class="user-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="icon-button modal-close" aria-label="Закрыть">×</button><h2 id="modal-title">${editing ? 'Редактировать пользователя' : 'Добавить пользователя'}</h2>
     <form id="admin-user-form" class="stack-form">
       <label><span class="field-label">Логин</span><input class="text-input" name="username" maxlength="80" required value="${escapeHtml(user?.username || '')}"></label>
       <label><span class="field-label">Имя</span><input class="text-input" name="first_name" maxlength="100" required value="${escapeHtml(user?.first_name || '')}"></label>
       <label><span class="field-label">Фамилия</span><input class="text-input" name="last_name" maxlength="100" required value="${escapeHtml(user?.last_name || '')}"></label>
-      <label><span class="field-label">Новый пароль ${editing ? '<span class="optional-label">оставьте пустым, чтобы не менять</span>' : ''}</span>${passwordField('admin-password', 'password', 'new-password', !editing, 7)}</label>
+      <label><span class="field-label">${editing ? 'Новый пароль' : 'Пароль'} ${editing ? '<span class="optional-label">необязательно</span>' : ''}</span>${passwordField('admin-password', 'password', 'new-password', !editing, 7)}</label>
       ${editing ? `<label><span class="field-label">Роль</span><select class="text-input" name="role"><option value="user" ${user.role === 'user' ? 'selected' : ''}>Пользователь</option><option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Администратор</option></select></label>` : ''}
       <div class="field-pair"><label><span class="field-label">Страна</span><input class="text-input" name="country" maxlength="120" value="${escapeHtml(user?.country || '')}"></label><label><span class="field-label">Город</span><input class="text-input" name="city" maxlength="120" value="${escapeHtml(user?.city || '')}"></label></div>
       <label><span class="field-label">Улица <span class="optional-label">необязательно</span></span><input class="text-input" name="street" maxlength="160" value="${escapeHtml(user?.street || '')}"></label>
@@ -160,7 +160,7 @@ function showUserModal(user = null) {
       root.innerHTML = '';
       if (state.page === 'admin') renderAdmin();
       else render();
-      notify(editing ? 'Данные пользователя обновлены.' : 'Пользователь создан.');
+      notify(editing ? 'Изменения сохранены.' : 'Пользователь создан.');
     } catch (error) {
       notify(error.message, 'error');
     }

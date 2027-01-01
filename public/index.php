@@ -15,7 +15,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self' https://u
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="<?= htmlspecialchars((string) $_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
   <meta name="theme-color" content="#f6f7f9">
-  <title>Где мы — география команды</title>
+  <title>Где мы — карта команды</title>
   <link rel="preload" href="/assets/Onest.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="preconnect" href="https://tiles.openfreemap.org">
@@ -33,7 +33,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self' https://u
   <script defer src="/assets/app.js"></script>
 </head>
 <body>
-  <div id="app"><div class="loading-screen"><span class="brand-mark">г</span><span>Загружаем сервис…</span></div></div>
+  <div id="app"><div class="loading-screen"><span class="brand-mark">г</span><span>Загрузка…</span></div></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

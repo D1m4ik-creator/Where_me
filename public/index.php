@@ -24,6 +24,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self' https://u
   <script defer src="/assets/qrcode-generator.js"></script>
   <script defer src="/assets/common.js"></script>
   <script defer src="/assets/auth.js"></script>
+  <script defer src="/assets/team.js"></script>
   <script defer src="/assets/map.js"></script>
   <script defer src="/assets/profile.js"></script>
   <script defer src="/assets/two-factor.js"></script>

@@ -60,45 +60,6 @@ function renderShell() {
   }));
 }
 
-function renderHome() {
-  const location = [state.user.city, state.user.country].filter(Boolean).join(', ');
-  app.querySelector('#page-content').innerHTML = `
-    <section class="welcome-banner">
-      <div class="welcome-copy">
-        <p class="hero-greeting">Рады видеть вас, ${escapeHtml(state.user.first_name || state.user.username)}.</p>
-        <h1>Мир ближе,<br><span>чем кажется.</span></h1>
-        <p>Посмотрите, в каких городах живут коллеги и кто из команды рядом с вами.</p>
-        <button class="button button-primary hero-action" data-page="map">Открыть карту ${navIcon('arrow')}</button>
-      </div>
-      <div class="welcome-atlas" aria-hidden="true">
-        <img src="/assets/atlas-terrain.svg" alt="" decoding="async" fetchpriority="high">
-      </div>
-    </section>
-    <section class="home-meta">
-      <div class="section-heading"><h2>Ваше пространство</h2></div>
-      <div class="home-cards">
-        <article class="feature-card">
-          <div class="feature-icon icon-map">${navIcon('map')}</div>
-          <div><h3>Карта команды</h3><p>Найдите коллег по городам и странам.</p></div>
-          <button class="text-link" data-page="map" aria-label="Перейти на карту">${navIcon('arrow')}</button>
-        </article>
-        <article class="feature-card">
-          <div class="feature-icon icon-profile">${navIcon('pin')}</div>
-          <div><h3>Мой профиль</h3><p>${location ? escapeHtml(location) : 'Добавьте город и страну, чтобы появиться на карте.'}</p></div>
-          <button class="text-link" data-page="profile" aria-label="Открыть профиль">${navIcon('arrow')}</button>
-        </article>
-        <article class="feature-card feature-card-dark">
-          <div class="feature-icon icon-privacy">${navIcon('shield')}</div>
-          <div><h3>Приватность</h3><p>Коллегам виден только примерный район. Точный адрес скрыт.</p></div>
-        </article>
-      </div>
-    </section>`;
-  app.querySelectorAll('#page-content [data-page]').forEach((button) => button.addEventListener('click', () => {
-    state.page = button.dataset.page;
-    render();
-  }));
-}
-
 function render(mapIds = null) {
   if (state.map) {
     state.map.remove();
@@ -106,11 +67,13 @@ function render(mapIds = null) {
   }
   if (state.page !== 'admin' || !state.user) state.adminFilters = null;
   if (!state.user) {
+    state.directory = null;
     renderAuth('login');
     return;
   }
   if (state.page === 'admin' && state.user.role !== 'admin') state.page = 'home';
   renderShell();
+  window.scrollTo(0, 0);
   if (state.page === 'home') renderHome();
   if (state.page === 'map') renderMap(mapIds);
   if (state.page === 'profile') renderProfile();

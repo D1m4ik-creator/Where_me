@@ -1,5 +1,8 @@
+name: where_i
+
 services:
   app:
+    image: where_me_simple-app:latest
     build:
       context: .
       dockerfile: Dockerfile
@@ -50,4 +53,8 @@ services:
 
 volumes:
   postgres_data:
+    external: true
+    name: where_i_postgres_data
   uploads:
+    external: true
+    name: where_i_uploads

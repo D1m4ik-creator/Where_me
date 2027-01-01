@@ -22,6 +22,12 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self' https://u
   <link rel="stylesheet" href="/assets/styles.css">
   <script defer src="https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.js"></script>
   <script defer src="/assets/qrcode-generator.js"></script>
+  <script defer src="/assets/common.js"></script>
+  <script defer src="/assets/auth.js"></script>
+  <script defer src="/assets/map.js"></script>
+  <script defer src="/assets/profile.js"></script>
+  <script defer src="/assets/two-factor.js"></script>
+  <script defer src="/assets/admin.js"></script>
   <script defer src="/assets/app.js"></script>
 </head>
 <body>

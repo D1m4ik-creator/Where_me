@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 320" fill="none" stroke="#bca86e">
+  <defs>
+    <path id="ridge" d="M-50 325C36 259 125 311 193 232S219 89 320 97 412 39 442 8 497-14 570-4"/>
+    <g id="band">
+      <use xlink:href="#ridge"/>
+      <use xlink:href="#ridge" x="9" y="9"/>
+      <use xlink:href="#ridge" x="18" y="18"/>
+      <use xlink:href="#ridge" x="27" y="27"/>
+      <use xlink:href="#ridge" x="36" y="36" stroke-width="1.8"/>
+    </g>
+  </defs>
+  <use xlink:href="#band"/>
+  <use xlink:href="#band" x="45" y="45"/>
+  <use xlink:href="#band" x="90" y="90"/>
+  <use xlink:href="#band" x="135" y="135"/>
+  <use xlink:href="#band" x="180" y="180"/>
+  <use xlink:href="#band" x="225" y="225"/>
+</svg>

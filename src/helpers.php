@@ -34,6 +34,12 @@ function requireCsrf(): void
     }
 }
 
+function renewSession(): void
+{
+    session_regenerate_id(true);
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 function currentUser(): ?array
 {
     if (!isset($_SESSION['user_id'])) {
@@ -66,7 +72,7 @@ function requireAdmin(): array
     return $user;
 }
 
-function passwordLength(string $password): int
+function textLength(string $password): int
 {
     $count = preg_match_all('/./us', $password, $matches);
     return $count === false ? 0 : $count;
@@ -74,7 +80,7 @@ function passwordLength(string $password): int
 
 function validatePassword(mixed $password): string
 {
-    if (!is_string($password) || strlen($password) > 4096 || passwordLength($password) < 7) {
+    if (!is_string($password) || strlen($password) > 4096 || textLength($password) < 7) {
         jsonResponse(['error' => 'Пароль должен содержать не менее 7 символов.'], 422);
     }
     return $password;
@@ -89,7 +95,7 @@ function validateText(mixed $value, string $label, int $maxLength, bool $require
         jsonResponse(['error' => 'Проверьте поле «' . $label . '».'], 422);
     }
     $value = trim($value);
-    $length = passwordLength($value);
+    $length = textLength($value);
     if (($required && $length === 0) || $length > $maxLength) {
         jsonResponse(['error' => $required
             ? 'Заполните поле «' . $label . '» (не более ' . $maxLength . ' символов).'

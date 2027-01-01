@@ -1,3 +1,18 @@
+function authKicker(label) {
+  return `
+    <div class="auth-kicker">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" aria-hidden="true">
+        <circle cx="24" cy="24" r="20"/>
+        <circle cx="24" cy="24" r="16" stroke-dasharray="1 3.19"/>
+        <path d="M24 0v8m0 32v8M0 24h8m32 0h8"/>
+        <path d="M32 10 28 28 16 38 20 20Z" fill="#d6c58e"/>
+        <path d="m32 10-4 18-8-8Z" fill="currentColor"/>
+        <circle cx="24" cy="24" r="2" fill="#fff9ed"/>
+      </svg>
+      <span class="eyebrow">${label}</span>
+    </div>`;
+}
+
 function renderAuth(mode = 'login') {
   state.twoFactorRecoveryCodes = null;
   const register = mode === 'register';
@@ -31,17 +46,7 @@ function renderAuth(mode = 'login') {
       </section>
       <section class="auth-panel">
         <form class="auth-form" id="auth-form" data-mode="${register ? 'register' : 'login'}">
-          <div class="auth-kicker">
-            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" aria-hidden="true">
-              <circle cx="24" cy="24" r="20"/>
-              <circle cx="24" cy="24" r="16" stroke-dasharray="1 3.19"/>
-              <path d="M24 0v8m0 32v8M0 24h8m32 0h8"/>
-              <path d="M32 10 28 28 16 38 20 20Z" fill="#d6c58e"/>
-              <path d="m32 10-4 18-8-8Z" fill="currentColor"/>
-              <circle cx="24" cy="24" r="2" fill="#fff9ed"/>
-            </svg>
-            <span class="eyebrow">${register ? 'ПРИСОЕДИНИТЬСЯ' : 'С ВОЗВРАЩЕНИЕМ'}</span>
-          </div>
+          ${authKicker(register ? 'ПРИСОЕДИНИТЬСЯ' : 'С ВОЗВРАЩЕНИЕМ')}
           <h2>${register ? 'Создать аккаунт' : 'Войти в аккаунт'}</h2>
           <p class="form-lead">${register ? 'Это займёт всего минуту.' : 'Введите данные своей учётной записи.'}</p>
           <label class="field-label" for="auth-username">Логин</label>
@@ -136,7 +141,7 @@ function renderTwoFactorChallenge() {
   const panel = app.querySelector('.auth-panel');
   panel.innerHTML = `
     <form class="auth-form" id="two-factor-login-form">
-      <span class="eyebrow">ДОПОЛНИТЕЛЬНАЯ ЗАЩИТА</span>
+      ${authKicker('ДОПОЛНИТЕЛЬНАЯ ЗАЩИТА')}
       <h2>Подтвердите вход</h2>
       <p class="form-lead">Введите код из приложения Authenticator или один из резервных кодов.</p>
       <label class="field-label" for="two-factor-login-code">Код подтверждения</label>

@@ -51,8 +51,8 @@ services:
 
 volumes:
   postgres_data:
-    external: true
+    external: false
     name: where_i_postgres_data
   uploads:
-    external: true
+    external: false
     name: where_i_uploads
